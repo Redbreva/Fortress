@@ -66,15 +66,16 @@ The keyboard always works. **F8** (on the title page or when paused) chooses wha
 
 | Action | Keyboard | Mouse / Trackpad (F8 MOUSE) | DualSense / Xbox (F8 JOYSTICK) |
 |---|---|---|---|
-| Start | Space, Return or F1 |  |  |
+| Start | Space, Return or F1 |  | ✕ / A |
 | Fly | ← → ↑ ↓ or W A S D | Ship follows the pointer (clamped to authentic speed) | Left stick or D-pad |
 | Fire | Space, Return, Z, J or Ctrl | Left click and hold | A / ✕, RT / R2, RB / R1 |
 | Pause | F2, Esc or P |  | Menu / Options |
+| Back (close page) | Esc or same F-key |  | ○ / B |
 | Sound | F3 or M |  |  |
 | Full screen | F10 or ⌃⌘F |  |  |
 | Title | F11 |  |  |
 
-The pointer stays the ordinary arrow and is always visible; a click never starts a game.
+The pointer stays the ordinary arrow and is always visible; a click never starts a game. With **F8 = JOYSTICK**, compatible DualSense / Xbox controllers also trigger a sharp impact + decaying explosion rumble via CoreHaptics whenever you crash or are blown up.
 
 # Credits & Reference
 

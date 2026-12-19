@@ -211,7 +211,7 @@ final class GameScene {
         switch game.phase {
         case .title:
             if activePage != nil {
-                if input.consumePress(K.esc) { activePage = nil }
+                if input.consumeBack() { activePage = nil }
                 _ = input.consumeTyped()
                 _ = input.pollGameInput(pictureSize: pictureSize, mouseTargetMapper: nil)
             } else if input.consumeStart() {
@@ -244,10 +244,14 @@ final class GameScene {
             _ = input.consumeTyped()
         }
 
-        // Audio
+        // Audio & controller haptics
         if game.tickCount != lastDisplayTick {
             lastDisplayTick = game.tickCount
-            audio.update(phase: game.phase, enginePitch: game.enginePitch, events: game.consumeAudioEvents())
+            let events = game.consumeAudioEvents()
+            if events.contains(.playerDeath) {
+                input.playCrashRumble()
+            }
+            audio.update(phase: game.phase, enginePitch: game.enginePitch, events: events)
         } else {
             audio.update(phase: game.phase, enginePitch: game.enginePitch, events: [])
         }
@@ -652,8 +656,9 @@ final class GameScene {
         b.text("BBC MICRO (PACE SOFTWARE, 1983) · v0.1", x: Self.picW * 0.5, y: 480, size: 18, style: .micro, align: .center, color: Self.bbcCyan)
 
         if Int(animTime * 2.2) % 2 == 0 {
-            b.rect(x: 240, y: 392, w: 544, h: 46, color: Self.bbcBlack)
-            b.text("PRESS SPACE OR F1 TO PLAY", x: Self.picW * 0.5, y: 407, size: 22, style: .micro, align: .center, color: Self.bbcYellow)
+            let prompt = (controlMode == .joystick) ? "PRESS SPACE, F1 OR ✕ / A TO PLAY" : "PRESS SPACE OR F1 TO PLAY"
+            b.rect(x: 200, y: 392, w: 624, h: 46, color: Self.bbcBlack)
+            b.text(prompt, x: Self.picW * 0.5, y: 407, size: 21, style: .micro, align: .center, color: Self.bbcYellow)
         }
 
         // Top 3 scores panel (solid dark opaque background)
@@ -686,7 +691,7 @@ final class GameScene {
         case .controls:
             b.text("CONTROLS", x: Self.picW * 0.5, y: 632, size: 30, style: .title, align: .center, color: Self.bbcYellow)
             let rows: [(String, String)] = [
-                ("START", "SPACE, RETURN OR F1"),
+                ("START", "SPACE, RETURN, F1 OR ✕ / A (JOYSTICK)"),
                 ("FLY (KEYS)", "ARROWS OR W A S D"),
                 ("FIRE", "SPACE, RETURN, Z, J OR CTRL"),
                 ("FLY (MOUSE)", "SHIP FOLLOWS POINTER (F8 MOUSE)"),
