@@ -25,14 +25,14 @@ A native macOS port and modern 2027 Hi-Res reimagining of **Fortress** — Mat N
   - Exact inverse-isometric **riveted steel deck** shader with recessed cooling grates, industrial yellow/black hazard stripes, deep-space nebula, warp-speed streaks, a sunlit **ringed gas giant** in Space Sector, and **8 real-time dynamic HDR point lights** (thrusters, plasma bolts, force-fields, rockets, mech core).
   - True **3D isometric armored walls** (`quad` shader projection) with beveled roof caps, `"MAT-83"` armor stencil homage, flashing amber beacons, and sizzling crimson-orange 5-beam HDR electric force-field gates.
   - 7 custom cohesive Hi-Res isometric sprites embedded directly in the app binary (`SpriteBankData.swift`) — player starfighter, fuel tank, twin gun turret, missile silo, rocket, enemy interceptor, and towering **Zaxxon Mech Boss**.
-  - **Vertical Arcade *Zaxxon* Altimeter (`H`–`L`)** with amber safe-altitude gate bracket plus glowing cyan altitude drop-line and deck reticle.
+  - **Vertical Arcade *Zaxxon* Altimeter (`ALT`, `H`–`L`)** with a live safe-altitude gate bracket (turns **emerald green `OK`** with a matching green deck reticle when aligned, or blinks **amber `UP`/`DN`** when climbing/diving is needed).
 - **Arcade *Zaxxon* Rules (`F9 = ARCADE`, default):**
   - Full progression: **Fortress 1 → Space Sector Dogfight (+2,000 bonus) → Fortress 2 (crimson-amber palette shift + 8-HP Zaxxon Mech Boss, +10,000 pts) → Level 3\* Hard Loop**.
 - **Authentic BBC Micro Mode (`F12 = BBC`, `F9 = BBC`):**
   - Instant live toggle to razor-sharp nearest-neighbour 4-colour MODE 1 graphics (`Blue`, `Red`, `Black`, `White`), all 34 original decoded sprites (including Mat Newman's `"MAT"` wall panel), strict 1983 Level 1 → Level 2 progression, and verified 6502 rules from [`Redbreva/Fortress_BBC_Disassembly`](https://github.com/Redbreva/Fortress_BBC_Disassembly).
 - **Stereo Audio (`AVAudioEngine`):**
   - Procedural **2027 synthwave soundtrack** (`F4` toggle, distinct themes for Title, Fortress 1/2, Space Sector, Mech Boss, with ping-pong delay) plus punchy HDR sci-fi explosions in Hi-Res and SN76489-style chip SFX in BBC Micro mode.
-- **Controls (`F8`):** **KEYS** (default), **MOUSE** (pointer steering), or **JOYSTICK** (DualSense / Xbox with `✕`/`A` start, `○`/`B` back, **CoreHaptics** crash/explosion rumble, DualSense fuel-colour **light bar**, and adaptive `R2` trigger feedback).
+- **Controls (`F8`):** **KEYS** (default), **MOUSE** (pointer steering), or **JOYSTICK** (DualSense / Xbox with `✕`/`A` start, `○`/`B` back, **`Options` / `Share` / `✕` / `A` / `○` / `B` resume from pause**, **CoreHaptics** crash/explosion rumble, DualSense fuel-colour **light bar**, and adaptive `R2` trigger feedback).
 - **Shared BBC Frame:** fixed `1024 × 768` 4:3 picture above the 12-key red BBC function-key strip (`1024 × 832` window, letterboxed in black on resize or full screen).
 - **Arcade-inspired AppIcon:** custom white-and-crimson *Zaxxon*-style starfighter over an isometric fortress backdrop (`assets/AppIcon.png`).
 

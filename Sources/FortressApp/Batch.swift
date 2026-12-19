@@ -96,6 +96,32 @@ struct SpriteBatch {
         }
     }
 
+    /// Draws text vertically sheared onto an isometric plane (e.g. wall decals aligned to wall slope `dy / dx`).
+    mutating func shearedText(_ s: String, x: Float, y: Float, size: Float, style: FontStyle = .mono, align: TextAlign = .center,
+                              color c: RGBA, shearY: Float, tracking: Float = 0) {
+        guard let table = atlas.glyphs[style] else { return }
+        let scale = size / Float(style.pixelSize)
+        var pen = x
+        switch align {
+        case .left: break
+        case .center: pen -= textWidth(s, size: size, style: style, tracking: tracking) / 2
+        case .right: pen -= textWidth(s, size: size, style: style, tracking: tracking)
+        }
+        for ch in s {
+            guard let g = table[ch] else { continue }
+            if ch != " " {
+                let w = Float(g.cell.width) * scale, h = Float(g.cell.height) * scale
+                let left = pen - Float(g.pad) * scale
+                let bottom = y - Float(g.descentPad) * scale
+                let gx = left + w / 2
+                let gy = bottom + h / 2 + (gx - x) * shearY
+                items.append(SpriteInstance(posSize: SIMD4(gx, gy, w, h), uv: g.rect.uv, color: c,
+                                            extra: SIMD4(0, shearY, 0, 0)))
+            }
+            pen += Float(g.advance) * scale + tracking
+        }
+    }
+
     /// Text with a soft additive glow underneath.
     mutating func glowText(_ s: String, x: Float, y: Float, size: Float, style: FontStyle = .display, align: TextAlign = .center,
                            color c: RGBA, glowStrength: Float = 0.6, tracking: Float = 0) {

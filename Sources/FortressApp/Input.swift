@@ -235,6 +235,19 @@ final class InputManager {
         mouseLeftJustPressed = false
     }
 
+    func clearFramePresses() {
+        pressedThisFrame.removeAll()
+        mouseLeftJustPressed = false
+    }
+
+    func syncControllerEdges() {
+        guard let pad = controller?.extendedGamepad else { return }
+        prevButtons["a"] = pad.buttonA.isPressed
+        prevButtons["b"] = pad.buttonB.isPressed
+        prevButtons["menu"] = pad.buttonMenu.isPressed
+        prevButtons["options"] = (pad.buttonOptions?.isPressed == true)
+    }
+
     func consumePress(_ code: UInt16) -> Bool {
         if pressedThisFrame.contains(code) {
             pressedThisFrame.remove(code)
@@ -252,8 +265,10 @@ final class InputManager {
         var paused = consumePress(K.esc) || consumePress(K.p)
         if controllerEnabled {
             ensureController()
-            if let pad = controller?.extendedGamepad, edge("menu", pad.buttonMenu.isPressed) {
-                paused = true
+            if let pad = controller?.extendedGamepad {
+                if edge("menu", pad.buttonMenu.isPressed) || edge("options", pad.buttonOptions?.isPressed == true) {
+                    paused = true
+                }
             }
         }
         return paused

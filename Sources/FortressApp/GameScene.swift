@@ -171,6 +171,8 @@ final class GameScene {
         case 2:
             if game.phase == .playing || game.phase == .paused {
                 game.togglePause()
+                input.clearFramePresses()
+                input.syncControllerEdges()
             }
         case 3:
             audio.soundEnabled.toggle()
@@ -215,6 +217,7 @@ final class GameScene {
     func pauseIfPlaying() {
         if game.phase == .playing {
             game.togglePause()
+            input.syncControllerEdges()
         }
     }
 
@@ -227,8 +230,10 @@ final class GameScene {
         for (code, fNum) in KeyStrip.fKeyCodes {
             if input.consumePress(code) { pressKey(fNum) }
         }
-        if input.consumePress(K.m) { audio.soundEnabled.toggle() }
-        if input.consumePress(5) { cycleDisplayMode() } // G shortcut
+        if game.phase != .highScoreEntry {
+            if input.consumePress(K.m) { audio.soundEnabled.toggle() }
+            if input.consumePress(5) { cycleDisplayMode() } // G shortcut
+        }
 
         switch game.phase {
         case .title:
@@ -247,7 +252,11 @@ final class GameScene {
                 _ = input.pollGameInput(pictureSize: pictureSize, mouseTargetMapper: nil)
             }
         case .paused:
-            if input.consumePause() { game.togglePause() }
+            if input.consumePause() || input.consumeStart() || input.consumeBack() {
+                game.togglePause()
+                input.clearFramePresses()
+                input.syncControllerEdges()
+            }
             _ = input.consumeTyped()
             _ = input.pollGameInput(pictureSize: pictureSize, mouseTargetMapper: nil)
         case .highScoreEntry:
@@ -258,6 +267,8 @@ final class GameScene {
         default:
             if input.consumePause() {
                 game.togglePause()
+                input.clearFramePresses()
+                input.syncControllerEdges()
             } else {
                 let state = input.pollGameInput(pictureSize: pictureSize, mouseTargetMapper: mouseTarget)
                 game.advance(dt: dt, input: state)
@@ -336,7 +347,11 @@ final class GameScene {
     private func handleHighScoreTyping() {
         for ch in input.consumeTyped() {
             if ch == "\r" || ch == "\n" {
-                game.submitHighScore(name: nameBuffer); nameBuffer = ""; return
+                game.submitHighScore(name: nameBuffer)
+                nameBuffer = ""
+                input.clearAll()
+                input.syncControllerEdges()
+                return
             }
             if ch.isASCII && (ch.isLetter || ch.isNumber || ch == " " || ch == "-" || ch == ".") && nameBuffer.count < 15 {
                 nameBuffer.append(ch.uppercased())
@@ -344,8 +359,13 @@ final class GameScene {
         }
         if input.consumePress(K.del) && !nameBuffer.isEmpty { nameBuffer.removeLast() }
         if input.consumePress(K.esc) || input.consumePress(K.ret) {
-            game.submitHighScore(name: nameBuffer); nameBuffer = ""
+            game.submitHighScore(name: nameBuffer)
+            nameBuffer = ""
+            input.clearAll()
+            input.syncControllerEdges()
+            return
         }
+        input.clearFramePresses()
     }
 
     // MARK: Frame Assembly
@@ -619,10 +639,12 @@ final class GameScene {
             let lip01 = Self.project(x: xInner, alt: wallH, z: z0)
             b.quad(p00: lip00, p10: lip10, p01: lip01, color: wallTop)
 
-            // "MAT-83" homage plate stencil on every 3rd bulkhead
+            // "MAT-83" homage stenciled onto the crimson racing stripe along the isometric wall plane
             if i % 3 == 0 && (z1 - z0) > 6 {
-                let mp = Self.project(x: xInner, alt: wallH * 0.72, z: (z0 + z1) * 0.5)
-                b.text("MAT-83", x: mp.x, y: mp.y, size: 8, style: .mono, align: .center, color: color(0.9, 0.95, 1.0, 0.65))
+                let wallSlope = Self.isoZtoSY / Self.isoZtoSX
+                let mp = Self.project(x: xInner, alt: wallH * 0.465, z: (z0 + z1) * 0.5)
+                b.shearedText("MAT-83", x: mp.x, y: mp.y, size: 10, style: .mono, align: .center,
+                              color: color(0.92, 0.88, 0.86, 0.90), shearY: wallSlope, tracking: 0.5)
             }
             // Subtle amber beacon light on top of every 2nd bulkhead
             if i % 2 == 0 {
@@ -648,13 +670,21 @@ final class GameScene {
             b.sprite("fx_shadow", x: p.x, y: p.y, w: cr.radius * 2, h: cr.radius * 0.9, color: color(0.05, 0.04, 0.04, 0.7))
         }
 
-        // 1. Soft elliptical contact shadows + glowing cyan altitude drop-line & deck reticle beneath player
+        // 1. Soft elliptical contact shadows + glowing altitude drop-line & deck reticle beneath player
         if !isSpace {
             let pGround = Self.project(x: Float(game.playerX), alt: 0, z: 0)
             let pAir = Self.project(x: Float(game.playerX), alt: Float(game.playerAlt), z: 0)
+            var alignedWithGate = false
+            if let nextWall = game.objects.filter({ $0.isPassThroughWall && $0.z >= 0 && $0.z <= 46 }).min(by: { $0.z < $1.z }) {
+                let altSafe = game.playerAlt >= nextWall.minAlt && game.playerAlt < nextWall.maxAlt
+                let xSafe = game.playerX >= nextWall.minX && game.playerX < nextWall.maxX
+                alignedWithGate = altSafe && xSafe
+            }
+            let reticleCol = alignedWithGate ? RGBA(0.08, 2.5, 0.30, 0) : RGBA(0.25, 1.05, 1.65, 0)
+            let lineCol = alignedWithGate ? RGBA(0.08, 2.2, 0.28, 0) : RGBA(0.22, 0.92, 1.45, 0)
             b.sprite("fx_shadow", x: pGround.x, y: pGround.y, w: 96, h: 36, color: color(0, 0, 0, 0.68))
-            add.segment("white", from: pGround, to: pAir, thickness: 1.5, color: RGBA(0.22, 0.92, 1.45, 0))
-            add.sprite("fx_ring", x: pGround.x, y: pGround.y, w: 46, h: 18, color: RGBA(0.25, 1.05, 1.65, 0))
+            add.segment("white", from: pGround, to: pAir, thickness: alignedWithGate ? 2.2 : 1.5, color: lineCol)
+            add.sprite("fx_ring", x: pGround.x, y: pGround.y, w: 50, h: 20, color: reticleCol)
             for f in game.fighters where !f.exploding {
                 let fg = Self.project(x: Float(f.x), alt: 0, z: Float(f.z) - dz)
                 b.sprite("fx_shadow", x: fg.x, y: fg.y, w: 72, h: 30, color: color(0, 0, 0, 0.5))
@@ -915,17 +945,30 @@ final class GameScene {
 
     private func drawAltimeterHUD(into b: inout SpriteBatch) {
         let ax: Float = 26, ay: Float = 160, aw: Float = 24, ah: Float = 380
-        b.rect(x: ax - 6, y: ay - 26, w: aw + 18, h: ah + 52, color: color(0.02, 0.04, 0.10, 0.78))
+        b.rect(x: ax - 6, y: ay - 26, w: aw + 18, h: ah + 70, color: color(0.02, 0.04, 0.10, 0.78))
         b.rect(x: ax, y: ay, w: aw, h: ah, color: color(0.08, 0.14, 0.24, 0.9))
+        b.text("ALT", x: ax + aw / 2, y: ay + ah + 26, size: 10, style: .mono, align: .center, color: color(0.75, 0.88, 1.0, 0.95))
         b.text("H", x: ax + aw / 2, y: ay + ah + 8, size: 13, style: .mono, align: .center, color: Self.bbcCyan)
         b.text("L", x: ax + aw / 2, y: ay - 18, size: 13, style: .mono, align: .center, color: Self.bbcYellow)
 
-        // Highlight safe gate altitude bracket when approaching a wall
+        // Highlight safe gate altitude bracket when approaching a wall or laser gate
         let maxAlt = Float(FortressData.playerMaxYExclusive - 1 - FortressData.groundY)
-        if let nextWall = game.objects.filter({ $0.isPassThroughWall && $0.z >= 0 && $0.z <= 42 }).min(by: { $0.z < $1.z }) {
+        if let nextWall = game.objects.filter({ $0.isPassThroughWall && $0.z >= 0 && $0.z <= 46 }).min(by: { $0.z < $1.z }) {
             let y0 = ay + max(0, min(1, Float(nextWall.minAlt) / maxAlt)) * ah
             let y1 = ay + max(0, min(1, Float(nextWall.maxAlt) / maxAlt)) * ah
-            b.rect(x: ax + 2, y: y0, w: aw - 4, h: max(10, y1 - y0), color: color(1.0, 0.65, 0.12, 0.85))
+            let bh = max(10, y1 - y0)
+            let altSafe = game.playerAlt >= nextWall.minAlt && game.playerAlt < nextWall.maxAlt
+            let bracketCol = altSafe ? color(0.15, 0.92, 0.36, 0.92) : color(1.0, 0.65, 0.12, 0.92)
+            b.rect(x: ax + 2, y: y0, w: aw - 4, h: bh, color: bracketCol)
+
+            let midY = y0 + bh * 0.5 - 5
+            if altSafe {
+                b.text("OK", x: ax + aw + 14, y: midY, size: 12, style: .mono, align: .left, color: Self.bbcGreen)
+            } else {
+                let blink = (Int(animTime * 6) % 2 == 0) ? 1.0 : Float(0.55)
+                let label = (game.playerAlt < nextWall.minAlt) ? "UP" : "DN"
+                b.text(label, x: ax + aw + 14, y: midY, size: 12, style: .mono, align: .left, color: color(1.0, 0.68, 0.14, blink))
+            }
         }
 
         // Tick marks
@@ -1194,7 +1237,7 @@ final class GameScene {
                 ("FIRE", "SPACE, RETURN, Z, J OR CTRL"),
                 ("FLY (MOUSE)", "SHIP FOLLOWS POINTER (F8 MOUSE)"),
                 ("FLY (JOYSTICK)", "LEFT STICK / D-PAD + RUMBLE (F8)"),
-                ("PAUSE", "F2, ESC, P OR MENU / OPTIONS"),
+                ("PAUSE / RESUME", "F2, ESC, P OR OPTIONS / ✕ TO RESUME"),
                 ("SOUND / MUSIC", "F3 SOUND · F4 SYNTHWAVE MUSIC"),
                 ("RULES MODE", "F9: ARCADE (ZAXXON) / BBC (1983)"),
                 ("DISPLAY MODE", "F12 OR G: HI-RES / BBC MICRO"),
@@ -1218,14 +1261,19 @@ final class GameScene {
                 ("hires_boss_mech", "sprite_boss", "ZAXXON MECH BOSS (8 HITS)", "10,000 PTS"),
             ]
             for (i, row) in scoring.enumerated() {
-                let y = Float(518 - i * 54)
-                if !hiRes { b.rect(x: 166, y: y - 14, w: 48, h: 44, color: Self.bbcBlue) }
-                sprites.sprite(hiRes ? row.0 : row.1, x: 190, y: y + 8, w: hiRes ? 44 : 32, h: hiRes ? 44 : 36)
-                b.text(row.2, x: 240, y: y, size: 18, style: .micro, align: .left, color: Self.bbcWhite)
-                b.text(row.3, x: 860, y: y, size: 18, style: .micro, align: .right, color: Self.bbcYellow)
+                let y = Float(534 - i * 44)
+                if !hiRes { b.rect(x: 166, y: y - 12, w: 46, h: 40, color: Self.bbcBlue) }
+                sprites.sprite(hiRes ? row.0 : row.1, x: 190, y: y + 8, w: hiRes ? 36 : 30, h: hiRes ? 36 : 34)
+                b.text(row.2, x: 240, y: y, size: 17, style: .micro, align: .left, color: Self.bbcWhite)
+                b.text(row.3, x: 860, y: y, size: 17, style: .micro, align: .right, color: Self.bbcYellow)
             }
-            b.text("SPACE SECTOR BONUS: +2,000  ·  EXTRA LIFE AT 10,000", x: Self.picW * 0.5, y: 158, size: 15, style: .micro, align: .center, color: Self.bbcGreen)
-            b.text("USE F9 TO SWITCH BETWEEN ARCADE ZAXXON & 1983 BBC RULES", x: Self.picW * 0.5, y: 126, size: 14, style: .micro, align: .center, color: Self.bbcWhite)
+            b.rect(x: 108, y: 172, w: 808, h: 74, color: color(0.06, 0.10, 0.24, 0.92))
+            b.rect(x: 108, y: 244, w: 808, h: 2, color: Self.bbcCyan)
+            b.text("WALLS & LASER GATES", x: Self.picW * 0.5, y: 224, size: 14, style: .micro, align: .center, color: Self.bbcYellow)
+            b.text("MATCH ALTIMETER BAR TO BRACKET (GREEN = OK, AMBER UP/DN = CLIMB/DIVE)", x: Self.picW * 0.5, y: 202, size: 12, style: .micro, align: .center, color: Self.bbcWhite)
+            b.text("ALIGN DECK RING WITH OPENING · FLY THROUGH THE PULSING BEAMS", x: Self.picW * 0.5, y: 182, size: 12, style: .micro, align: .center, color: Self.bbcGreen)
+            b.text("SPACE SECTOR BONUS: +2,000  ·  EXTRA LIFE AT 10,000", x: Self.picW * 0.5, y: 146, size: 14, style: .micro, align: .center, color: Self.bbcGreen)
+            b.text("USE F9 TO SWITCH BETWEEN ARCADE ZAXXON & 1983 BBC RULES", x: Self.picW * 0.5, y: 118, size: 13, style: .micro, align: .center, color: Self.bbcWhite)
         }
         b.text("PRESS ESC, ○/B OR SAME F-KEY TO CLOSE", x: Self.picW * 0.5, y: 86, size: 14, style: .micro, align: .center, color: color(0.65, 0.75, 0.9, 1))
     }
@@ -1252,10 +1300,10 @@ final class GameScene {
     }
 
     private func drawPausedOverlay(into b: inout SpriteBatch) {
-        b.rect(x: 252, y: 250, w: 520, h: 240, color: Self.bbcBlack)
-        b.rect(x: 258, y: 256, w: 508, h: 228, color: color(0.04, 0.07, 0.18, 0.96))
+        b.rect(x: 192, y: 250, w: 640, h: 240, color: Self.bbcBlack)
+        b.rect(x: 198, y: 256, w: 628, h: 228, color: color(0.04, 0.07, 0.18, 0.96))
         b.text("PAUSED", x: Self.picW * 0.5, y: 404, size: 40, style: .title, align: .center, color: Self.bbcYellow)
-        b.text("F2 OR ESC TO RESUME · F11 TITLE", x: Self.picW * 0.5, y: 344, size: 16, style: .micro, align: .center, color: Self.bbcWhite)
+        b.text("F1, F2, ESC OR ✕ / A / OPTIONS TO RESUME · F11 TITLE", x: Self.picW * 0.5, y: 344, size: 14, style: .micro, align: .center, color: Self.bbcWhite)
         b.text("F8: \(controlMode.title)  ·  F9: \(rulesMode.title)  ·  F12: \(displayMode.title)", x: Self.picW * 0.5, y: 300, size: 15, style: .micro, align: .center, color: Self.bbcCyan)
     }
 }

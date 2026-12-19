@@ -21,7 +21,7 @@ A native macOS port and modern 2027 Hi-Res reimagining of **Fortress** — Mat N
 The game runs in a fixed 4:3 picture (1024 × 768) over a strip of twelve red BBC function keys, in a 1024 × 832 window that keeps its aspect ratio when resized or full screen (letterboxed in black).
 
 - **Along the top (44 pt):** your **SCORE** (left), the **HIGH** score (centre), and the current **SECTOR** (`FORTRESS 1`, `SPACE`, `FORTRESS 2`, or `LEVEL 3*`) (right).
-- **Along the left (Hi-Res fortress sectors):** the vertical **Arcade *Zaxxon* Altimeter (`H`–`L`)** with a glowing cyan ship marker and an **amber safe-altitude bracket** when approaching a pass-through wall or laser gate.
+- **Along the left (Hi-Res fortress sectors):** the vertical **Arcade *Zaxxon* Altimeter (`ALT`, `H`–`L`)** with a glowing cyan ship marker and a live **safe-altitude bracket** when approaching a wall or laser gate (**emerald green `OK`** when matched, blinking **amber `UP`/`DN`** when you need to climb or dive).
 - **Along the bottom (24 pt):** your spare ships (left), the section / dogfight progress bar (centre), and the authentic 14-segment red/white **FUEL** gauge (right).
 - **The strip:** press a function key or click it on the strip. Keys that can't be used at the moment are dimmed; a key that is on is blue.
 
@@ -56,9 +56,11 @@ All core physics, courses, sprites, and scoring come straight from the companion
   4. **Hard Loop (`LEVEL 3*`+):** loops continuously at increased difficulty (`0x0c`).
 - **Authentic BBC Micro Mode (`F9 = BBC`):** skips Space Sector and uses the exact 1983 **Level 1 → Level 2 → Level 3\*** progression and 4-HP boss targets.
 - **Fuel:** starts at **60** and drains **1 every 3 ticks** (constant regardless of altitude — verified straight from `0x3f6f` in the 6502 code; half rate in Space Sector). Values below 4 snap to 0, locking controls and forcing a dive. Shooting a fuel tank refills **+12** (**+11** on hard loop).
-- **Wall gates:** use your **ground shadow**, **cyan altitude drop-line & deck reticle**, and **Altimeter (`H`–`L`)** to line up cleanly.
+- **Passing Walls & Laser Gates:**
+  - **How to find the right height (Hi-Res):** watch the **Altimeter (`ALT`)** on the left as a wall or laser gate approaches. The highlighted bracket shows the safe height window: climb or dive until your cyan bar sits inside it — the bracket turns **emerald green** with **`OK`** (otherwise it blinks **amber `UP`/`DN`**).
+  - **Horizontal alignment:** watch the **glowing ring reticle** on the deck directly beneath your ship (connected by the vertical drop-line). When both height and left/right position line up with the opening, the **deck ring & drop-line also turn emerald green**.
   - **Large solid wall:** fly over the glowing amber **high notch** (`x ∈ [35, 52]`, `alt ∈ [48, 63]`).
-  - **Electric laser gate:** fly through the pulsing crimson-orange **mid-height opening** (`x ∈ [27, 50]`, `alt ∈ [32, 39]`).
+  - **Electric laser gate:** **fly straight through** the pulsing crimson-orange **mid-height opening** (`x ∈ [27, 50]`, `alt ∈ [32, 39]`) — just like the 1983 BBC Micro original, the beams inside the gate opening are harmless while you are at the right height and X position. (In BBC Micro mode, judge height by lining up your black ground shadow with the wall opening.)
 - **Scoring:** Rocket `100` · Fuel tank `200` · Gun turret `300` · Rocket silo `300` · Enemy fighter `750` · Space Sector clear `2,000` · BBC Boss (4 hits) `5,000` · Zaxxon Mech Boss (8 hits) `10,000`.
 - **Lives:** `3` starting ships, plus a single extra life at **10,000** points.
 - **High scores:** Top 10 `"The terrific ten..."`, seeded with the original alternating `Amcom` / `Mat Newman` defaults (`10,000` down to `1,000`), saved to `~/Library/Application Support/Fortress/highscores.json`.
@@ -78,7 +80,7 @@ The keyboard always works. **F8** (on the title page or when paused) chooses wha
 | Start | Space, Return or F1 |  | ✕ / A |
 | Fly | ← → ↑ ↓ or W A S D | Ship follows the pointer | Left stick or D-pad |
 | Fire | Space, Return, Z, J or Ctrl | Left click and hold | A / ✕, RT / R2, RB / R1 |
-| Pause | F2, Esc or P |  | Menu / Options |
+| Pause / Resume | F2, Esc or P (F1 / Space / Return to resume) |  | Menu / Options / Share to pause; Options, Share, ✕ / A or ○ / B to resume |
 | Back (close page) | Esc or same F-key |  | ○ / B |
 | Sound / Music | F3 (SFX) · F4 (Music) |  |  |
 | Rules / Display | F9 (Arcade/BBC) · F12 or G (Hi-Res/BBC) |  |  |

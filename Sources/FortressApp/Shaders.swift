@@ -274,6 +274,9 @@ vertex SpriteOut sprite_vert(uint vid [[vertex_id]],
         p = s.posSize.xy + corners[vid].x * s.posSize.zw + corners[vid].y * s.extra.xy;
     } else {
         float2 local = corners[vid] * s.posSize.zw;
+        if (s.extra.y != 0.0) {
+            local.y += local.x * s.extra.y;
+        }
         float rot = s.extra.x;
         if (rot != 0.0) {
             float cs = cos(rot), sn = sin(rot);
