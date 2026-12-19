@@ -2,6 +2,5 @@
 .DS_Store
 Fortress_UserGuide.pdf
 assets/AppIcon.icns
-assets/AppIcon.png
 __pycache__/
 *.pyc

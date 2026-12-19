@@ -30,7 +30,7 @@ cp "$BIN_PATH" "$APP/Contents/MacOS/FortressApp"
 chmod +x "$APP/Contents/MacOS/FortressApp"
 
 mkdir -p assets
-if [[ ! -f "assets/AppIcon.png" || "Sources/FortressApp/IconRenderer.swift" -nt "assets/AppIcon.png" ]]; then
+if [[ ! -f "assets/AppIcon.png" ]]; then
     "$BIN_PATH" --icon "assets/AppIcon.png"
 fi
 
