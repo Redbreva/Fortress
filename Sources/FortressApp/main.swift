@@ -140,6 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
         let viewItem = NSMenuItem()
         main.addItem(viewItem)
         let viewMenu = NSMenu(title: "View")
+        viewMenu.addItem(withTitle: "Hi-Res / BBC Micro Picture", action: #selector(toggleDisplayModeMenu), keyEquivalent: "g")
         let fs = viewMenu.addItem(withTitle: "Toggle Full Screen", action: #selector(toggleFullScreenMenu), keyEquivalent: "f")
         fs.keyEquivalentModifierMask = [.command, .control]
         viewItem.submenu = viewMenu
@@ -148,6 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
 
     func toggleFullScreen() { window.toggleFullScreen(nil) }
     func updateDisplayModeMenu() {}
+    @objc private func toggleDisplayModeMenu() { scene?.cycleDisplayMode() }
     @objc private func toggleFullScreenMenu() { toggleFullScreen() }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}

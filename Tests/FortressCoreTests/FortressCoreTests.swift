@@ -141,4 +141,101 @@ final class FortressCoreTests: XCTestCase {
         XCTAssertEqual(FortressData.electricWallAperture.minAlt, 0x20)
         XCTAssertEqual(FortressData.electricWallAperture.maxAlt, 0x28)
     }
+
+    func testArcadeCourseProgressionIncludesSpaceSector() {
+        var c = CourseCursor()
+        XCTAssertEqual(c.sectorKind, .fortress1)
+        XCTAssertEqual(c.levelNumber, 1)
+        XCTAssertFalse(c.isHardLoop)
+
+        c.advanceToNextLevel(rulesMode: .arcade)
+        XCTAssertEqual(c.sectorKind, .space)
+        XCTAssertEqual(c.spaceTicksRemaining, 180)
+
+        c.advanceToNextLevel(rulesMode: .arcade)
+        XCTAssertEqual(c.sectorKind, .fortress2)
+        XCTAssertEqual(c.levelNumber, 2)
+        XCTAssertFalse(c.isHardLoop)
+
+        c.advanceToNextLevel(rulesMode: .arcade)
+        XCTAssertEqual(c.sectorKind, .fortress1)
+        XCTAssertEqual(c.levelNumber, 3)
+        XCTAssertTrue(c.isHardLoop)
+        XCTAssertEqual(c.difficulty, 0x0C)
+    }
+
+    func testBBCRulesSkipSpaceSector() {
+        var c = CourseCursor()
+        XCTAssertEqual(c.sectorKind, .fortress1)
+        c.advanceToNextLevel(rulesMode: .bbc)
+        XCTAssertEqual(c.sectorKind, .fortress2)
+        XCTAssertEqual(c.levelNumber, 2)
+        c.advanceToNextLevel(rulesMode: .bbc)
+        XCTAssertEqual(c.sectorKind, .fortress1)
+        XCTAssertEqual(c.levelNumber, 3)
+        XCTAssertTrue(c.isHardLoop)
+    }
+
+    func testSpaceSectorCompletionBonusAndTransition() {
+        let g = makeTestGame()
+        g.configureSnapshotScene("space")
+        XCTAssertEqual(g.rulesMode, .arcade)
+        XCTAssertEqual(g.sectorKind, .space)
+        let startScore = g.score
+
+        var cleared = false
+        var sawSpaceClearAudio = false
+        for tick in 0..<400 {
+            let phaseX = (tick / 14) % 2 == 0
+            let phaseY = (tick / 18) % 2 == 0
+            let input = InputState(left: !phaseX, right: phaseX, up: phaseY, down: !phaseY, fireHeld: (tick % 4 == 0), firePressed: (tick % 4 == 0))
+            g.stepTick(input: input)
+            if g.consumeAudioEvents().contains(.spaceClear) {
+                sawSpaceClearAudio = true
+            }
+            if g.sectorKind == .fortress2 {
+                cleared = true
+                break
+            }
+        }
+        XCTAssertTrue(cleared, "phase=\(g.phase) lives=\(g.lives) fuel=\(g.fuel) spaceLeft=\(g.course.spaceTicksRemaining) score=\(g.score)")
+        XCTAssertEqual(g.sectorKind, .fortress2)
+        XCTAssertGreaterThanOrEqual(g.score, startScore + 2000)
+        XCTAssertEqual(g.lastBonusText, "SPACE SECTOR CLEAR +2000")
+        XCTAssertTrue(sawSpaceClearAudio)
+    }
+
+    func testZaxxonMechBossEightHitDefeat() {
+        let g = makeTestGame()
+        g.configureSnapshotScene("mech_boss")
+        XCTAssertEqual(g.rulesMode, .arcade)
+        XCTAssertEqual(g.sectorKind, .fortress2)
+        XCTAssertEqual(g.bossMaxEnergy, 8)
+        XCTAssertTrue(g.snapshot.isMechBossActive)
+
+        // Reset boss energy directly via fresh hit sequence from 5 remaining HP.
+        // We fire/step player missiles aligned with the Mech Boss at (x=45, y=groundY+22, z=24).
+        let startScore = g.score
+        let startHP = g.bossEnergy
+        XCTAssertEqual(startHP, 5)
+
+        // Move player to align with Mech Boss center X (36..54 -> 44) and fire repeatedly.
+        var hits = 0
+        for tick in 0..<120 {
+            if g.phase == .levelComplete { break }
+            let wantRight = g.playerX < 44
+            let wantLeft = g.playerX > 44
+            let wantUp = g.playerAlt < 20
+            let wantDown = g.playerAlt > 22
+            let fire = (tick % 4 == 0)
+            g.stepTick(input: InputState(left: wantLeft, right: wantRight, up: wantUp, down: wantDown, fireHeld: fire, firePressed: fire))
+            let events = g.consumeAudioEvents()
+            if events.contains(.shieldHit) { hits += 1 }
+        }
+        XCTAssertGreaterThanOrEqual(hits, 1)
+        XCTAssertEqual(g.bossEnergy, 0)
+        XCTAssertEqual(g.phase, .levelComplete)
+        XCTAssertEqual(g.score, startScore + 10_000)
+        XCTAssertEqual(g.lastBonusText, "ZAXXON MECH DESTROYED +10000")
+    }
 }

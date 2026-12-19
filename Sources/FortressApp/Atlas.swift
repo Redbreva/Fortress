@@ -2,6 +2,7 @@ import AppKit
 import CoreGraphics
 import CoreText
 import FortressCore
+import ImageIO
 import simd
 
 struct AtlasRect {
@@ -35,10 +36,10 @@ struct GlyphInfo {
     var descentPad: CGFloat
 }
 
-/// Packs all decoded BBC Micro MODE 1 sprites from FortressSpritesData, shadow silhouettes,
-/// UI fonts, and a solid white texel into a single RGBA texture atlas.
+/// Packs all decoded BBC Micro MODE 1 sprites, embedded 2027 Hi-Res PNG cutouts,
+/// procedural FX glow/smoke/ring/shadow/hazard textures, UI fonts, and white texel.
 final class Atlas {
-    let size = 1024
+    let size = 2048
     let pixels: [UInt8]
     private(set) var rects: [String: AtlasRect] = [:]
     private(set) var glyphs: [FontStyle: [Character: GlyphInfo]] = [:]
@@ -54,19 +55,19 @@ final class Atlas {
     }
 
     static func build() -> Atlas {
-        let size = 1024
+        let size = 2048
         var buf = [UInt8](repeating: 0, count: size * size * 4)
         var rects: [String: AtlasRect] = [:]
         var curX = 2, curY = 2, rowH = 0
 
         func reserve(w: Int, h: Int) -> (Int, Int) {
-            if curX + w + 2 > size {
+            if curX + w + 4 > size {
                 curX = 2
-                curY += rowH + 2
+                curY += rowH + 4
                 rowH = 0
             }
             let ox = curX, oy = curY
-            curX += w + 2
+            curX += w + 4
             rowH = max(rowH, h)
             return (ox, oy)
         }
@@ -125,8 +126,111 @@ final class Atlas {
             }
         }
 
-        // 3. Rasterize crisp bitmap fonts into remaining atlas space
+        // 3. Pack embedded 2027 Hi-Res painted PNG cutouts (from SpriteBankData.swift)
         let cs = CGColorSpaceCreateDeviceRGB()
+        for (name, b64) in HiResSpriteBank.base64PNGs.sorted(by: { $0.key < $1.key }) {
+            guard let data = Data(base64Encoded: b64),
+                  let src = CGImageSourceCreateWithData(data as CFData, nil),
+                  let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) else { continue }
+            let w = cg.width, h = cg.height
+            let (ox, oy) = reserve(w: w, h: h)
+            var tmp = [UInt8](repeating: 0, count: w * h * 4)
+            tmp.withUnsafeMutableBytes { raw in
+                if let ctx = CGContext(
+                    data: raw.baseAddress, width: w, height: h,
+                    bitsPerComponent: 8, bytesPerRow: w * 4, space: cs,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ) {
+                    ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+                }
+            }
+            for ry in 0..<h {
+                for rx in 0..<w {
+                    let si = (ry * w + rx) * 4
+                    putPixel(ox + rx, oy + ry, tmp[si], tmp[si + 1], tmp[si + 2], tmp[si + 3])
+                }
+            }
+            rects[name] = makeRect(ox, oy, w, h)
+        }
+
+        // 4. Procedural soft FX textures (glow, shadow, smoke, spark, ring)
+        do {
+            // fx_glow: radial Gaussian glow
+            let gsz = 128
+            let (gx, gy) = reserve(w: gsz, h: gsz)
+            for ry in 0..<gsz {
+                for rx in 0..<gsz {
+                    let dx = (Float(rx) + 0.5) / Float(gsz) * 2 - 1
+                    let dy = (Float(ry) + 0.5) / Float(gsz) * 2 - 1
+                    let r = min(1, (dx * dx + dy * dy).squareRoot())
+                    let a = exp(-r * r * 4.5) * (1 - r)
+                    let v = UInt8(max(0, min(255, a * 255)))
+                    putPixel(gx + rx, gy + ry, v, v, v, v)
+                }
+            }
+            rects["fx_glow"] = makeRect(gx, gy, gsz, gsz)
+
+            // fx_shadow: soft elliptical contact shadow
+            let (shx, shy) = reserve(w: gsz, h: gsz)
+            for ry in 0..<gsz {
+                for rx in 0..<gsz {
+                    let dx = (Float(rx) + 0.5) / Float(gsz) * 2 - 1
+                    let dy = (Float(ry) + 0.5) / Float(gsz) * 2 - 1
+                    let r = min(1, (dx * dx + dy * dy).squareRoot())
+                    let a = pow(max(0, 1 - r), 1.6)
+                    let v = UInt8(max(0, min(255, a * 255)))
+                    putPixel(shx + rx, shy + ry, v, v, v, v)
+                }
+            }
+            rects["fx_shadow"] = makeRect(shx, shy, gsz, gsz)
+
+            // fx_smoke: fluffy multi-lobe smoke puff
+            let (smx, smy) = reserve(w: gsz, h: gsz)
+            for ry in 0..<gsz {
+                for rx in 0..<gsz {
+                    let dx = (Float(rx) + 0.5) / Float(gsz) * 2 - 1
+                    let dy = (Float(ry) + 0.5) / Float(gsz) * 2 - 1
+                    let ang = atan2(dy, dx)
+                    let wobble = 0.82 + 0.14 * sin(ang * 5.0) + 0.08 * cos(ang * 3.0 + 1.1)
+                    let r = (dx * dx + dy * dy).squareRoot() / wobble
+                    let a = max(0, 1 - r * r)
+                    let v = UInt8(max(0, min(255, a * a * 255)))
+                    putPixel(smx + rx, smy + ry, v, v, v, v)
+                }
+            }
+            rects["fx_smoke"] = makeRect(smx, smy, gsz, gsz)
+
+            // fx_ring: crisp expanding shockwave ring
+            let (rgx, rgy) = reserve(w: gsz, h: gsz)
+            for ry in 0..<gsz {
+                for rx in 0..<gsz {
+                    let dx = (Float(rx) + 0.5) / Float(gsz) * 2 - 1
+                    let dy = (Float(ry) + 0.5) / Float(gsz) * 2 - 1
+                    let r = (dx * dx + dy * dy).squareRoot()
+                    let ring = exp(-pow((r - 0.80) / 0.09, 2))
+                    let v = UInt8(max(0, min(255, ring * 255)))
+                    putPixel(rgx + rx, rgy + ry, v, v, v, v)
+                }
+            }
+            rects["fx_ring"] = makeRect(rgx, rgy, gsz, gsz)
+
+            // fx_spark: hot tapered spark streak
+            let sw = 96, sh = 32
+            let (spx, spy) = reserve(w: sw, h: sh)
+            for ry in 0..<sh {
+                for rx in 0..<sw {
+                    let nx = (Float(rx) + 0.5) / Float(sw) * 2 - 1
+                    let ny = (Float(ry) + 0.5) / Float(sh) * 2 - 1
+                    let d = (nx * nx * 0.9 + ny * ny * 1.4).squareRoot()
+                    let a = max(0, 1 - d)
+                    let v = UInt8(max(0, min(255, a * a * 255)))
+                    putPixel(spx + rx, spy + ry, v, v, v, v)
+                }
+            }
+            rects["fx_spark"] = makeRect(spx, spy, sw, sh)
+        }
+
+        // 5. Rasterize crisp bitmap fonts into remaining atlas space
         var glyphs: [FontStyle: [Character: GlyphInfo]] = [:]
         let charset = Array(" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~·—←→↑↓✕□○△")
 

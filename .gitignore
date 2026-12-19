@@ -4,3 +4,5 @@ Fortress_UserGuide.pdf
 assets/AppIcon.icns
 __pycache__/
 *.pyc
+assets/hires_raw/
+assets/hires/

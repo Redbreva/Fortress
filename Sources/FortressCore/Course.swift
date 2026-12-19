@@ -5,6 +5,9 @@ import Foundation
 public struct CourseCursor: Sendable {
     public private(set) var levelNumber: Int = 1       // 1, 2, 3, ...
     public private(set) var difficulty: Int = 0         // 0 on Levels 1-2; 0x0c from Level 3 onward
+    public private(set) var sectorKind: SectorKind = .fortress1
+    public private(set) var spaceTicksRemaining: Int = 0
+    public let spaceTotalTicks: Int = 180
     public private(set) var sectionIndex: Int = 0
     public private(set) var eventIndex: Int = 0
     public private(set) var distanceSinceCheckpoint: Int = 0
@@ -14,7 +17,7 @@ public struct CourseCursor: Sendable {
     public private(set) var checkpointSection: Int = 0
 
     public var currentLevel: LevelDefinition {
-        (levelNumber % 2 == 1) ? FortressLevelsData.level1 : FortressLevelsData.level2
+        (sectorKind == .fortress2) ? FortressLevelsData.level2 : FortressLevelsData.level1
     }
 
     public var effectiveCourseNumber: Int {
@@ -31,6 +34,9 @@ public struct CourseCursor: Sendable {
     }
 
     public var totalDistanceTraveled: Int {
+        if sectorKind == .space {
+            return max(0, spaceTotalTicks - spaceTicksRemaining)
+        }
         let sec = currentSection
         return min(currentLevel.totalDistance, sec.startDistance + distanceSinceCheckpoint)
     }
@@ -40,6 +46,8 @@ public struct CourseCursor: Sendable {
     public mutating func resetToNewGame() {
         levelNumber = 1
         difficulty = 0
+        sectorKind = .fortress1
+        spaceTicksRemaining = 0
         sectionIndex = 0
         eventIndex = 0
         distanceSinceCheckpoint = 0
@@ -47,19 +55,53 @@ public struct CourseCursor: Sendable {
         checkpointSection = 0
     }
 
-    public mutating func advanceToNextLevel() {
-        if levelNumber == 1 {
-            levelNumber = 2
+    public mutating func advanceToNextLevel(rulesMode: RulesMode = .bbc) {
+        if rulesMode == .arcade {
+            switch sectorKind {
+            case .fortress1:
+                sectorKind = .space
+                spaceTicksRemaining = spaceTotalTicks
+            case .space:
+                sectorKind = .fortress2
+                levelNumber = max(2, levelNumber + 1)
+            case .fortress2:
+                sectorKind = .fortress1
+                levelNumber += 1
+                difficulty = 0x0C
+            }
         } else {
-            // Level 2 -> Level 1 with difficulty = 0x0c (harder loop, repeats forever).
-            levelNumber += 1
-            difficulty = 0x0C
+            if levelNumber == 1 {
+                levelNumber = 2
+                sectorKind = .fortress2
+            } else {
+                // Level 2 -> Level 1 with difficulty = 0x0c (harder loop, repeats forever).
+                levelNumber += 1
+                difficulty = 0x0C
+                sectorKind = (levelNumber % 2 == 1) ? .fortress1 : .fortress2
+            }
         }
         sectionIndex = 0
         eventIndex = 0
         distanceSinceCheckpoint = 0
         reachedCheckpoint = false
         checkpointSection = 0
+    }
+
+    public mutating func enterSector(_ kind: SectorKind, levelNumber lv: Int = 1) {
+        sectorKind = kind
+        levelNumber = lv
+        spaceTicksRemaining = (kind == .space) ? spaceTotalTicks : 0
+        sectionIndex = 0
+        eventIndex = 0
+        distanceSinceCheckpoint = 0
+        checkpointSection = 0
+        reachedCheckpoint = false
+    }
+
+    public mutating func stepSpaceTick() -> Bool {
+        guard sectorKind == .space else { return false }
+        spaceTicksRemaining -= 1
+        return spaceTicksRemaining <= 0
     }
 
     public mutating func jumpToSection(_ idx: Int) {

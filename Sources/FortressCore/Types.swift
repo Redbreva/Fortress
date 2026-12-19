@@ -33,6 +33,31 @@ public struct InputState: Sendable {
     }
 }
 
+/// Selectable via F9: authentic 1983 BBC Micro rules vs enhanced Sega Arcade Zaxxon rules.
+public enum RulesMode: String, CaseIterable, Sendable {
+    case arcade, bbc
+
+    public var title: String {
+        switch self {
+        case .arcade: return "ARCADE"
+        case .bbc: return "BBC"
+        }
+    }
+}
+
+/// Active environment sector (Arcade mode includes the Space Sector between Fortress 1 and Fortress 2).
+public enum SectorKind: String, Equatable, Sendable {
+    case fortress1, space, fortress2
+
+    public var title: String {
+        switch self {
+        case .fortress1: return "FORTRESS 1"
+        case .space: return "SPACE SECTOR"
+        case .fortress2: return "FORTRESS 2"
+        }
+    }
+}
+
 public enum GamePhase: Equatable, Sendable {
     case title
     case playing
@@ -74,6 +99,45 @@ public struct WorldObject: Identifiable, Sendable {
     // Electric wall metadata
     public var fenceDelayRemaining = 0
     public var fenceActive = false
+    // Stage 2 Arcade Zaxxon Mech Boss
+    public var isMechBoss = false
+    public var bossFireCooldown = 0
+
+    public init(
+        id: Int,
+        kind: EntityKind,
+        z: Int,
+        minX: Int,
+        maxX: Int,
+        minAlt: Int,
+        maxAlt: Int,
+        destroyed: Bool = false,
+        explosionTimer: Int = 0,
+        siloFireMode: Int = 0,
+        hasLaunchedRocket: Bool = false,
+        turretFireCooldown: Int = 0,
+        fenceDelayRemaining: Int = 0,
+        fenceActive: Bool = false,
+        isMechBoss: Bool = false,
+        bossFireCooldown: Int = 0
+    ) {
+        self.id = id
+        self.kind = kind
+        self.z = z
+        self.minX = minX
+        self.maxX = maxX
+        self.minAlt = minAlt
+        self.maxAlt = maxAlt
+        self.destroyed = destroyed
+        self.explosionTimer = explosionTimer
+        self.siloFireMode = siloFireMode
+        self.hasLaunchedRocket = hasLaunchedRocket
+        self.turretFireCooldown = turretFireCooldown
+        self.fenceDelayRemaining = fenceDelayRemaining
+        self.fenceActive = fenceActive
+        self.isMechBoss = isMechBoss
+        self.bossFireCooldown = bossFireCooldown
+    }
 
     public var isPassThroughWall: Bool {
         kind == .largeWall || kind == .electricWall
@@ -140,11 +204,15 @@ public enum AudioEvent: Equatable, Sendable {
     case playerDeath
     case electricFenceActivated
     case bossHit
+    case shieldHit
+    case spaceClear
     case levelComplete
 }
 
 public struct GameSnapshot: Sendable {
     public let phase: GamePhase
+    public let rulesMode: RulesMode
+    public let sectorKind: SectorKind
     public let levelNumber: Int      // 1, 2, 3, ...
     public let effectiveCourse: Int  // 1 or 2
     public let hardLoop: Bool        // true from level 3 onward (difficulty != 0)
@@ -153,6 +221,8 @@ public struct GameSnapshot: Sendable {
     public let lives: Int
     public let fuel: Int
     public let bossEnergy: Int
+    public let bossMaxEnergy: Int
+    public let isMechBossActive: Bool
     public let sectionIndex: Int
     public let totalSections: Int
     public let distanceInLevel: Int

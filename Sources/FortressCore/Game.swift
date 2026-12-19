@@ -4,8 +4,10 @@ import Foundation
 /// 6502 rules verified in Fortress_BBC_Disassembly.
 public final class FortressGame {
     public private(set) var phase: GamePhase = .title
+    public var rulesMode: RulesMode = .arcade
     public private(set) var course = CourseCursor()
     public let highScores: HighScores
+    public var sectorKind: SectorKind { course.sectorKind }
 
     // Player state
     public private(set) var playerX: Int = FortressData.playerStartX
@@ -18,9 +20,12 @@ public final class FortressGame {
     public private(set) var fuel: Int = FortressData.initialFuel
     public private(set) var fuelDrainCooldown: Int = FortressData.fuelDrainCooldownTicks
     public private(set) var bossEnergy: Int = FortressData.initialBossEnergy
+    public private(set) var bossMaxEnergy: Int = FortressData.initialBossEnergy
     public private(set) var extraLifeAwarded = false
     public private(set) var tickCount: Int = 0
     public private(set) var phaseTimer: Int = 0
+    public private(set) var spaceFightersDestroyed: Int = 0
+    public private(set) var lastBonusText: String = ""
 
     // Saved checkpoint score/extra-life mirroring zero page &03-&07
     private var fireCooldown: Int = 0
@@ -44,6 +49,8 @@ public final class FortressGame {
 
     // Fixed timestep accumulator
     private var accumulator: Double = 0
+    /// Interpolation fraction (0..<1) within the current 25 Hz tick for silky 60/120 Hz Hi-Res motion.
+    public var subTickProgress: Double { min(1.0, max(0.0, accumulator / FortressData.tickInterval)) }
 
     // Snapshot / test helper flags
     public var scrollSpeedZ: Int = 1
@@ -58,8 +65,12 @@ public final class FortressGame {
     }
 
     public var snapshot: GameSnapshot {
-        GameSnapshot(
+        let isSpace = (course.sectorKind == .space)
+        let mechActive = objects.contains { $0.isMechBoss && !$0.destroyed }
+        return GameSnapshot(
             phase: phase,
+            rulesMode: rulesMode,
+            sectorKind: course.sectorKind,
             levelNumber: course.levelNumber,
             effectiveCourse: course.effectiveCourseNumber,
             hardLoop: course.isHardLoop,
@@ -68,10 +79,12 @@ public final class FortressGame {
             lives: lives,
             fuel: fuel,
             bossEnergy: bossEnergy,
-            sectionIndex: course.sectionIndex,
-            totalSections: course.currentLevel.sections.count,
+            bossMaxEnergy: bossMaxEnergy,
+            isMechBossActive: mechActive,
+            sectionIndex: isSpace ? 0 : course.sectionIndex,
+            totalSections: isSpace ? 1 : course.currentLevel.sections.count,
             distanceInLevel: course.totalDistanceTraveled,
-            totalLevelDistance: course.currentLevel.totalDistance,
+            totalLevelDistance: isSpace ? course.spaceTotalTicks : course.currentLevel.totalDistance,
             playerX: playerX,
             playerY: playerY,
             playerAlt: playerAlt
@@ -85,7 +98,10 @@ public final class FortressGame {
         score = 0
         lives = FortressData.initialLives
         extraLifeAwarded = false
-        bossEnergy = FortressData.initialBossEnergy
+        spaceFightersDestroyed = 0
+        lastBonusText = ""
+        bossMaxEnergy = FortressData.initialBossEnergy
+        bossEnergy = bossMaxEnergy
         startLevel(warpFromCheckpoint: false)
     }
 
@@ -97,8 +113,16 @@ public final class FortressGame {
         fuelDrainCooldown = FortressData.fuelDrainCooldownTicks
         enginePitch = 0x11
         fireCooldown = 0
-        // Seed initial visible fortress deck strip so the corridor isn't empty on tick 0.
-        panelSpans.append(PanelSpan(id: allocID(), startZ: 4, length: 4))
+        if course.sectorKind == .fortress2 && rulesMode == .arcade {
+            bossMaxEnergy = 8
+        } else {
+            bossMaxEnergy = FortressData.initialBossEnergy
+        }
+        bossEnergy = bossMaxEnergy
+        if course.sectorKind != .space {
+            // Seed initial visible fortress deck strip so the corridor isn't empty on tick 0.
+            panelSpans.append(PanelSpan(id: allocID(), startZ: 4, length: 4))
+        }
         if warpFromCheckpoint {
             phase = .checkpointWarp
             phaseTimer = FortressData.checkpointWarpTicks
@@ -196,8 +220,7 @@ public final class FortressGame {
         case .levelComplete:
             phaseTimer -= 1
             if phaseTimer <= 0 {
-                course.advanceToNextLevel()
-                bossEnergy = FortressData.initialBossEnergy
+                course.advanceToNextLevel(rulesMode: rulesMode)
                 startLevel(warpFromCheckpoint: false)
             }
         default:
@@ -206,10 +229,26 @@ public final class FortressGame {
     }
 
     private func updatePlaying(input: InputState) {
-        // 1. Spawn level events due at current scroll distance
-        let events = course.stepTick()
-        for ev in events {
-            spawnEvent(ev)
+        // 1. Spawn level events (or Space Sector fighter squadrons in Arcade mode)
+        if course.sectorKind == .space {
+            if course.spaceTicksRemaining % 14 == 0 && fighters.count < 4 {
+                let fx = Double(FortressData.playerMinX + 4 + Int(nextRand() % 38))
+                let fy = Double(FortressData.playerMinY + 6 + Int(nextRand() % 38))
+                fighters.append(Fighter(id: allocID(), x: fx, y: fy, z: 50))
+            }
+            if course.stepSpaceTick() {
+                addScore(2000)
+                lastBonusText = "SPACE SECTOR CLEAR +2000"
+                pendingAudio.append(.spaceClear)
+                course.advanceToNextLevel(rulesMode: rulesMode)
+                startLevel(warpFromCheckpoint: false)
+                return
+            }
+        } else {
+            let events = course.stepTick()
+            for ev in events {
+                spawnEvent(ev)
+            }
         }
 
         // 2. Player movement (locked if out of fuel, diving -3/tick to ground)
@@ -226,10 +265,11 @@ public final class FortressGame {
         }
         updatePlayerMissiles()
 
-        // 5. Enemies (silos, rockets, turrets, enemy missiles, fighters, electric fence)
+        // 5. Enemies (silos, rockets, turrets, enemy missiles, fighters, electric fence, mech boss)
         updateElectricFences()
         updateSilosAndRockets()
         updateTurretsAndEnemyMissiles()
+        updateMechBoss()
         updateFighters()
         updateExplosions()
 
@@ -239,8 +279,10 @@ public final class FortressGame {
             return
         }
 
-        // 7. Fuel drain (exact 6502 rule: -1 every 3 ticks, constant regardless of altitude)
-        updateFuel()
+        // 7. Fuel drain (slowed slightly in Space Sector so dogfighting feels fair)
+        if course.sectorKind != .space || (tickCount % 2 == 0) {
+            updateFuel()
+        }
         if fuel == 0 && playerY < FortressData.groundCrashY {
             triggerPlayerDeath()
         }
@@ -302,12 +344,18 @@ public final class FortressGame {
                 fenceActive: false
             ))
         case .boss:
-            let fy = ev.foregroundY
-            let minX = 0x14 + fy / 2
-            let z = 0x20 - fy / 8 + 18
+            let isMech = (rulesMode == .arcade && course.sectorKind == .fortress2)
+            // In Arcade Fortress 2, replace twin cores with one towering Zaxxon Mech Boss
+            if isMech && objects.contains(where: { $0.isMechBoss }) { return }
+            let fy = isMech ? 44 : ev.foregroundY
+            let minX = isMech ? 34 : (0x14 + fy / 2)
+            let z = isMech ? 36 : (0x20 - fy / 8 + 18)
             objects.append(WorldObject(
                 id: allocID(), kind: .boss, z: z,
-                minX: minX, maxX: minX + 12, minAlt: 0, maxAlt: 20
+                minX: minX, maxX: isMech ? minX + 18 : minX + 12,
+                minAlt: 0, maxAlt: isMech ? 42 : 20,
+                isMechBoss: isMech,
+                bossFireCooldown: isMech ? 18 : 0
             ))
         case .fighter:
             if fighters.count < 2 {
@@ -430,6 +478,7 @@ public final class FortressGame {
                     abs(Double(m.y) - fighters[fi].y) <= 10 {
                     fighters[fi].exploding = true
                     fighters[fi].explosionTimer = 10
+                    if course.sectorKind == .space { spaceFightersDestroyed += 1 }
                     addScore(FortressData.scoreFighter)
                     pendingAudio.append(.explosion)
                     hit = true
@@ -505,15 +554,16 @@ public final class FortressGame {
             pendingAudio.append(.explosion)
         case .boss:
             bossEnergy -= 1
-            pendingAudio.append(.bossHit)
-            wallSparks.append(WallSpark(id: allocID(), x: Int(obj.centerX), y: FortressData.groundY + 10, z: obj.z, timer: 6))
+            pendingAudio.append(obj.isMechBoss ? .shieldHit : .bossHit)
+            wallSparks.append(WallSpark(id: allocID(), x: Int(obj.centerX), y: FortressData.groundY + (obj.isMechBoss ? 22 : 10), z: obj.z, timer: 6))
             if bossEnergy <= 0 {
                 objects[idx].destroyed = true
-                objects[idx].explosionTimer = 14
-                addScore(FortressData.scoreBoss)
+                objects[idx].explosionTimer = obj.isMechBoss ? 22 : 14
+                addScore(obj.isMechBoss ? 10_000 : FortressData.scoreBoss)
+                lastBonusText = obj.isMechBoss ? "ZAXXON MECH DESTROYED +10000" : ""
                 pendingAudio.append(.levelComplete)
                 phase = .levelComplete
-                phaseTimer = 50
+                phaseTimer = 55
             }
         case .smallWall:
             wallSparks.append(WallSpark(id: allocID(), x: obj.minX + 6, y: FortressData.groundY + 8, z: obj.z, timer: 5))
@@ -578,6 +628,30 @@ public final class FortressGame {
             enemyMissiles[i].z += enemyMissiles[i].vz
         }
         enemyMissiles.removeAll { $0.z < -4 || $0.z > 60 || $0.y < Double(FortressData.groundY - 10) || $0.y > 230 }
+    }
+
+    private func updateMechBoss() {
+        for i in objects.indices where objects[i].isMechBoss && !objects[i].destroyed {
+            // Keep the Mech Boss menacingly ahead at z >= 14 while firing aimed missiles
+            if objects[i].z < 14 { objects[i].z = 14 }
+            objects[i].bossFireCooldown -= 1
+            if objects[i].bossFireCooldown <= 0 {
+                let obj = objects[i]
+                let startX = obj.centerX
+                let startY = Double(FortressData.groundY + 26)
+                let startZ = Double(obj.z)
+                let dx = Double(playerX) - startX
+                let dy = Double(playerY) - startY
+                let dz = -startZ
+                let len = max(1.0, (dx * dx + dy * dy + dz * dz).squareRoot())
+                let speed = course.isHardLoop ? 2.6 : 2.1
+                enemyMissiles.append(EnemyMissile(
+                    id: allocID(), x: startX, y: startY, z: startZ,
+                    vx: dx / len * speed, vy: dy / len * speed, vz: dz / len * speed
+                ))
+                objects[i].bossFireCooldown = course.isHardLoop ? 12 : 18
+            }
+        }
     }
 
     private func updateFighters() {
@@ -753,6 +827,40 @@ public final class FortressGame {
                 WorldObject(id: allocID(), kind: .turret, z: 14, minX: 24, maxX: 36, minAlt: 0, maxAlt: 20),
             ]
             playerMissiles = [PlayerMissile(id: allocID(), x: 40, y: 166, z: 14)]
+            panelSpans = [PanelSpan(id: allocID(), startZ: -6, length: 4)]
+        case "space":
+            rulesMode = .arcade
+            course.enterSector(.space, levelNumber: 1)
+            playerX = 36
+            playerY = 176
+            fuel = 48
+            score = 8650
+            panelSpans = []
+            fighters = [
+                Fighter(id: allocID(), x: 46, y: 184, z: 24),
+                Fighter(id: allocID(), x: 28, y: 170, z: 34),
+                Fighter(id: allocID(), x: 56, y: 162, z: 18),
+            ]
+            playerMissiles = [PlayerMissile(id: allocID(), x: 36, y: 176, z: 10)]
+            enemyMissiles = [EnemyMissile(id: allocID(), x: 44, y: 180, z: 14, vx: -0.6, vy: -0.3, vz: -1.8)]
+        case "mech_boss":
+            rulesMode = .arcade
+            course.enterSector(.fortress2, levelNumber: 2)
+            course.jumpToSection(9)
+            playerX = 34
+            playerY = 170
+            fuel = 40
+            score = 21400
+            extraLifeAwarded = true
+            lives = 4
+            bossMaxEnergy = 8
+            bossEnergy = 5
+            objects = [
+                WorldObject(id: allocID(), kind: .boss, z: 24, minX: 36, maxX: 54, minAlt: 0, maxAlt: 42, isMechBoss: true, bossFireCooldown: 12),
+                WorldObject(id: allocID(), kind: .fuel, z: 12, minX: 25, maxX: 37, minAlt: 0, maxAlt: 20),
+                WorldObject(id: allocID(), kind: .turret, z: 18, minX: 54, maxX: 66, minAlt: 0, maxAlt: 20),
+            ]
+            playerMissiles = [PlayerMissile(id: allocID(), x: 34, y: 170, z: 14)]
             panelSpans = [PanelSpan(id: allocID(), startZ: -6, length: 4)]
         case "completion":
             score = 17450

@@ -49,6 +49,19 @@ struct SpriteBatch {
                                     extra: SIMD4(0, 0, 0, 0)))
     }
 
+    /// Exact parallelogram / isometric face spanning from corner p00 along edge vectors (p10 - p00) and (p01 - p00).
+    mutating func quad(p00: SIMD2<Float>, p10: SIMD2<Float>, p01: SIMD2<Float>, color c: RGBA) {
+        let u = p10 - p00
+        let v = p01 - p00
+        let center = p00 + 0.5 * u + 0.5 * v
+        let uv = atlas.rect("white").uv
+        let mid = SIMD2((uv.x + uv.z) / 2, (uv.y + uv.w) / 2)
+        items.append(SpriteInstance(posSize: SIMD4(center.x, center.y, u.x, u.y),
+                                    uv: SIMD4(mid.x, mid.y, mid.x, mid.y),
+                                    color: c,
+                                    extra: SIMD4(v.x, v.y, 0, 1)))
+    }
+
     func textWidth(_ s: String, size: Float, style: FontStyle = .body, tracking: Float = 0) -> Float {
         guard let table = atlas.glyphs[style] else { return 0 }
         let scale = size / Float(style.pixelSize)

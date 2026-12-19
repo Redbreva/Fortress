@@ -31,17 +31,42 @@ enum SnapshotRunner {
         let input = InputManager()
         let audio = AudioEngine()
         audio.soundEnabled = false
+        audio.musicEnabled = false
 
         let shots: [(String, (GameScene) -> Void)] = [
-            ("00_title.png", { _ in }),
-            ("01_high_scores.png", { $0.activePage = .scores }),
-            ("02_controls.png", { $0.activePage = .controls }),
-            ("03_briefing.png", { $0.activePage = .briefing }),
-            ("04_gameplay_level1.png", { $0.game.configureSnapshotScene("level1") }),
-            ("05_electric_wall.png", { $0.game.configureSnapshotScene("electric") }),
-            ("06_boss.png", { $0.game.configureSnapshotScene("boss") }),
-            ("07_completion.png", { $0.game.configureSnapshotScene("completion") }),
-            ("08_paused.png", { $0.game.configureSnapshotScene("paused") }),
+            ("00_title.png", { $0.displayMode = .modern; $0.rulesMode = .arcade }),
+            ("01_title_micro.png", { $0.displayMode = .micro; $0.rulesMode = .bbc }),
+            ("02_fortress1_hires.png", {
+                $0.displayMode = .modern; $0.rulesMode = .arcade
+                $0.game.configureSnapshotScene("level1")
+                $0.animTime = 1.2
+                for _ in 0..<6 { $0.fx.spawnThruster(pos: GameScene.project(x: Float($0.game.playerX), alt: Float($0.game.playerAlt), z: 0)); $0.fx.update(dt: 0.03, scrollZ: 0.3) }
+            }),
+            ("03_electric_gate_hires.png", {
+                $0.displayMode = .modern; $0.rulesMode = .arcade
+                $0.game.configureSnapshotScene("electric")
+                $0.animTime = 2.4
+                for _ in 0..<6 { $0.fx.spawnThruster(pos: GameScene.project(x: Float($0.game.playerX), alt: Float($0.game.playerAlt), z: 0)); $0.fx.update(dt: 0.03, scrollZ: 0.3) }
+            }),
+            ("04_space_sector.png", {
+                $0.displayMode = .modern; $0.rulesMode = .arcade
+                $0.game.configureSnapshotScene("space")
+                $0.animTime = 3.1
+                for _ in 0..<6 { $0.fx.spawnThruster(pos: GameScene.project(x: Float($0.game.playerX), alt: Float($0.game.playerAlt), z: 0)); $0.fx.update(dt: 0.03, scrollZ: 0.3) }
+            }),
+            ("05_fortress2_mech_boss.png", {
+                $0.displayMode = .modern; $0.rulesMode = .arcade
+                $0.game.configureSnapshotScene("mech_boss")
+                $0.animTime = 4.0
+                for _ in 0..<6 { $0.fx.spawnThruster(pos: GameScene.project(x: Float($0.game.playerX), alt: Float($0.game.playerAlt), z: 0)); $0.fx.update(dt: 0.03, scrollZ: 0.3) }
+            }),
+            ("06_fortress_micro.png", {
+                $0.displayMode = .micro; $0.rulesMode = .bbc
+                $0.game.configureSnapshotScene("level1")
+            }),
+            ("07_high_scores.png", { $0.displayMode = .modern; $0.rulesMode = .arcade; $0.activePage = .scores }),
+            ("08_controls.png", { $0.displayMode = .modern; $0.rulesMode = .arcade; $0.activePage = .controls }),
+            ("09_briefing.png", { $0.displayMode = .modern; $0.rulesMode = .arcade; $0.activePage = .briefing }),
         ]
 
         let frame = FrameData()
@@ -72,13 +97,9 @@ enum SnapshotRunner {
         let w = tex.width, h = tex.height
         var bgra = [UInt8](repeating: 0, count: w * h * 4)
         tex.getBytes(&bgra, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
-        // Convert BGRA -> RGBA
         var rgba = [UInt8](repeating: 255, count: w * h * 4)
         for i in stride(from: 0, to: bgra.count, by: 4) {
-            rgba[i] = bgra[i + 2]
-            rgba[i + 1] = bgra[i + 1]
-            rgba[i + 2] = bgra[i]
-            rgba[i + 3] = 255
+            rgba[i] = bgra[i + 2]; rgba[i + 1] = bgra[i + 1]; rgba[i + 2] = bgra[i]; rgba[i + 3] = 255
         }
         let cs = CGColorSpaceCreateDeviceRGB()
         guard let provider = CGDataProvider(data: Data(rgba) as CFData),

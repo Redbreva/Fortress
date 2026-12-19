@@ -2,6 +2,7 @@ import AppKit
 import CoreHaptics
 import FortressCore
 import GameController
+import simd
 
 enum ControlMode: String, CaseIterable {
     case keys, mouse, joystick
@@ -50,6 +51,49 @@ final class InputManager {
     private var controller: GCController?
     private var haptics: CHHapticEngine?
     private var prevButtons: [String: Bool] = [:]
+    private var lastLight = SIMD3<Float>(-1, -1, -1)
+    private var lastTriggerMode = -1
+
+    func updateControllerFeedback(fuelFraction: Float, lowFuel: Bool, active: Bool, time: Double) {
+        guard controllerEnabled, let c = controller else { return }
+        // DualSense light bar reflects fuel (cyan/green -> amber -> flashing red)
+        let col: SIMD3<Float>
+        if lowFuel && active {
+            col = Int(time * 6) % 2 == 0 ? SIMD3(1, 0, 0) : SIMD3(0.2, 0, 0)
+        } else if fuelFraction > 0.5 {
+            col = SIMD3(0.05, 0.85, 1.0)
+        } else if fuelFraction > 0.25 {
+            col = SIMD3(1.0, 0.62, 0.05)
+        } else {
+            col = SIMD3(1.0, 0.08, 0.05)
+        }
+        if simd_distance(col, lastLight) > 0.06, let light = c.light {
+            light.color = GCColor(red: col.x, green: col.y, blue: col.z)
+            lastLight = col
+        }
+        if let ds = c.extendedGamepad as? GCDualSenseGamepad {
+            let mode = !active ? 0 : (fuelFraction > 0 ? 1 : 2)
+            if mode != lastTriggerMode {
+                lastTriggerMode = mode
+                switch mode {
+                case 1: ds.rightTrigger.setModeWeaponWithStartPosition(0.15, endPosition: 0.35, resistiveStrength: 0.50)
+                case 2: ds.rightTrigger.setModeVibrationWithStartPosition(0.1, amplitude: 0.28, frequency: 0.22)
+                default: ds.rightTrigger.setModeOff()
+                }
+            }
+        }
+    }
+
+    func playQuickKick(intensity: Float = 0.4, sharpness: Float = 0.7) {
+        guard controllerEnabled, let h = haptics else { return }
+        let e = CHHapticEvent(eventType: .hapticTransient, parameters: [
+            CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity),
+            CHHapticEventParameter(parameterID: .hapticSharpness, value: sharpness),
+        ], relativeTime: 0)
+        if let p = try? CHHapticPattern(events: [e], parameters: []), let pl = try? h.makePlayer(with: p) {
+            try? pl.start(atTime: CHHapticTimeImmediate)
+        }
+    }
 
     init() {
         NotificationCenter.default.addObserver(forName: .GCControllerDidConnect, object: nil, queue: .main) { [weak self] _ in
