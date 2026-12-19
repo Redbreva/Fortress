@@ -130,7 +130,7 @@ final class GameScene {
             StripKey.unused(9),
             StripKey(label: "F10", title: "FULLSCRN", state: .normal),
             StripKey(label: "F11", title: "TITLE", state: f11State),
-            StripKey(label: "F12", title: "HI-RES", status: "v0.2", state: .dim),
+            StripKey(label: "F12", title: "HI-RES", status: "OFF", state: .dim),
         ]
     }
 
@@ -653,7 +653,7 @@ final class GameScene {
         BBCTitle.draw("FORTRESS", into: &b, cx: Self.picW * 0.5, cy: 560, width: 760, maxPixel: 14, rows: rows)
 
         b.rect(x: 180, y: 468, w: 664, h: 36, color: Self.bbcBlack)
-        b.text("BBC MICRO (PACE SOFTWARE, 1983) · v0.1", x: Self.picW * 0.5, y: 480, size: 18, style: .micro, align: .center, color: Self.bbcCyan)
+        b.text("BBC MICRO (PACE SOFTWARE, 1983) · v0.2", x: Self.picW * 0.5, y: 480, size: 18, style: .micro, align: .center, color: Self.bbcCyan)
 
         if Int(animTime * 2.2) % 2 == 0 {
             let prompt = (controlMode == .joystick) ? "PRESS SPACE, F1 OR ✕ / A TO PLAY" : "PRESS SPACE OR F1 TO PLAY"

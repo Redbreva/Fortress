@@ -77,7 +77,7 @@ public enum FortressData {{
     public static let publisher = {swift_str(constants["publisher"])}
     public static let developer = {swift_str(constants["developer"])}
     public static let year = {constants["year"]}
-    public static let version = "0.1"
+    public static let version = "0.2"
 
     public static let initialLives = {constants["initial_lives"]}
     public static let initialBossEnergy = {constants["initial_boss_energy"]}

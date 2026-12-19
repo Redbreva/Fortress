@@ -30,7 +30,7 @@ public enum FortressData {
     public static let publisher = "PACE Software"
     public static let developer = "Amcom (Mat Newman)"
     public static let year = 1983
-    public static let version = "0.1"
+    public static let version = "0.2"
 
     public static let initialLives = 3
     public static let initialBossEnergy = 4

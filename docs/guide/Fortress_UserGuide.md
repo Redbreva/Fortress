@@ -1,13 +1,13 @@
 ---
 title: Fortress
-subtitle: BBC Micro (PACE Software, 1983) edition for macOS, version 0.1
+subtitle: BBC Micro (PACE Software, 1983) edition for macOS, version 0.2
 cover: ../04_gameplay_level1.png
-cover_alt: Fortress v0.1 gameplay in authentic BBC Micro MODE 1
+cover_alt: Fortress v0.2 gameplay in authentic BBC Micro MODE 1
 palette: 0000AA 1C3FD1 E8EEFF
 ---
 A faithful native macOS port of **Fortress** — Mat Newman / Amcom's 1983 BBC Micro Model B isometric shoot-'em-up (published by PACE Software), widely known as the BBC Micro's unofficial conversion of Sega's arcade classic *Zaxxon* (1982).
 
-**v0.1** focuses exclusively on the authentic **BBC Micro MODE 1** experience (4 colours, exact decoded sprites including Mat Newman's `"MAT"` wall panel, exact Level 1 & Level 2 courses, 25 Hz timing, and TI SN76489-style synthesized SFX) inside the collection's standard BBC function-key frame. Stage 2 (**Hi-Res** Metal visuals & optional Arcade *Zaxxon* add-ons) will follow after playtesting and approval of v0.1.
+**v0.2** delivers the playtested authentic **BBC Micro MODE 1** experience (4 colours, exact decoded sprites including Mat Newman's `"MAT"` wall panel, exact Level 1 & Level 2 courses, 25 Hz timing, TI SN76489-style synthesized SFX, joystick `✕`/`A` start & `CoreHaptics` crash rumble, retained Mouse mode, and the new arcade-inspired app icon) inside the collection's standard BBC function-key frame. Stage 2 (**Hi-Res** Metal visuals & optional Arcade *Zaxxon* add-ons) comes next.
 
 # Gallery
 
@@ -30,7 +30,7 @@ The game runs in a fixed 4:3 picture (1024 × 768) over a strip of twelve red BB
 | F1 | PLAY from the title page; RESUME when paused (blue PLAYING during a game) |
 | F2 | PAUSE, and again to carry on |
 | F3 | SOUND on / off |
-| F4 | MUSIC (dimmed in v0.1 — authentic BBC *Fortress* has SFX only) |
+| F4 | MUSIC (dimmed in v0.2 — authentic BBC *Fortress* has SFX only) |
 | F5 | HI-SCORES: `"The terrific ten..."` full 10-entry table (title page) |
 | F6 | CONTROLS: keyboard, mouse and controller bindings (title page) |
 | F7 | BRIEFING: mission rules and target scoring (title page) |
@@ -38,7 +38,7 @@ The game runs in a fixed 4:3 picture (1024 × 768) over a strip of twelve red BB
 | F9 | Unused |
 | F10 | FULLSCRN: full screen on / off |
 | F11 | TITLE: leave the current run for the title page (prompts for initials if you qualify) |
-| F12 | HI-RES (dimmed in v0.1 — unlocked in Stage 2) |
+| F12 | HI-RES (dimmed in v0.2 — unlocked in Stage 2) |
 
 | ![High scores (F5)](../01_high_scores.png) | ![Mission briefing (F7)](../03_briefing.png) |
 |---|---|
@@ -62,7 +62,7 @@ All physics, courses, sprites, and scoring come straight from the companion disa
 
 # Controls
 
-The keyboard always works. **F8** (on the title page or when paused) chooses what else flies the ship: **KEYS** (default), **MOUSE** (included in v0.1 for real playtesting), or **JOYSTICK** (DualSense / Xbox controller). Your choice is remembered between launches.
+The keyboard always works. **F8** (on the title page or when paused) chooses what else flies the ship: **KEYS** (default), **MOUSE** (pointer steering), or **JOYSTICK** (DualSense / Xbox controller). Your choice is remembered between launches.
 
 | Action | Keyboard | Mouse / Trackpad (F8 MOUSE) | DualSense / Xbox (F8 JOYSTICK) |
 |---|---|---|---|
@@ -81,4 +81,4 @@ The pointer stays the ordinary arrow and is always visible; a click never starts
 
 - **Original game:** *Fortress* (1983), written by **Mat Newman** (**Amcom**), published by **PACE Software**. Inspired by Sega's *Zaxxon* (1982).
 - **Disassembly & extracted data:** [`Redbreva/Fortress_BBC_Disassembly`](https://github.com/Redbreva/Fortress_BBC_Disassembly) (based on Level 7's human-authored disassembly).
-- **macOS v0.1 build:** Swift 5.10+, AppKit, Metal, AVFoundation, GameController, zero external dependencies.
+- **macOS v0.2 build:** Swift 5.10+, AppKit, Metal, AVFoundation, GameController, CoreHaptics, zero external dependencies.
