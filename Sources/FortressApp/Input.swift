@@ -1,20 +1,10 @@
 import AppKit
-import CoreHaptics
+import BBCController
 import FortressCore
 import GameController
 import simd
 
-enum ControlMode: String, CaseIterable {
-    case keys, mouse, joystick
-
-    var title: String {
-        switch self {
-        case .keys: return "KEYS"
-        case .mouse: return "MOUSE"
-        case .joystick: return "JOYSTICK"
-        }
-    }
-}
+typealias ControlMode = BBCControlMode
 
 enum K {
     static let left: UInt16 = 123
@@ -48,14 +38,15 @@ final class InputManager {
     private var mouseLeftJustPressed = false
     private(set) var mouseEnabled = false
     private(set) var controllerEnabled = false
-    private var controller: GCController?
-    private var haptics: CHHapticEngine?
-    private var prevButtons: [String: Bool] = [:]
-    private var lastLight = SIMD3<Float>(-1, -1, -1)
+
+    let controllerMonitor = BBCControllerMonitor()
     private var lastTriggerMode = -1
 
+    var hasController: Bool { controllerMonitor.hasController }
+    var controllerBattery: BBCControllerBattery? { controllerMonitor.battery }
+
     func updateControllerFeedback(fuelFraction: Float, lowFuel: Bool, active: Bool, time: Double) {
-        guard controllerEnabled, let c = controller else { return }
+        guard controllerEnabled, controllerMonitor.hasController else { return }
         // DualSense light bar reflects fuel (cyan/green -> amber -> flashing red)
         let col: SIMD3<Float>
         if lowFuel && active {
@@ -67,11 +58,9 @@ final class InputManager {
         } else {
             col = SIMD3(1.0, 0.08, 0.05)
         }
-        if simd_distance(col, lastLight) > 0.06, let light = c.light {
-            light.color = GCColor(red: col.x, green: col.y, blue: col.z)
-            lastLight = col
-        }
-        if let ds = c.extendedGamepad as? GCDualSenseGamepad {
+        controllerMonitor.setLightColor(col, threshold: 0.06)
+
+        if let ds = controllerMonitor.extendedGamepad as? GCDualSenseGamepad {
             let mode = !active ? 0 : (fuelFraction > 0 ? 1 : 2)
             if mode != lastTriggerMode {
                 lastTriggerMode = mode
@@ -85,107 +74,21 @@ final class InputManager {
     }
 
     func playQuickKick(intensity: Float = 0.4, sharpness: Float = 0.7) {
-        guard controllerEnabled, let h = haptics else { return }
-        let e = CHHapticEvent(eventType: .hapticTransient, parameters: [
-            CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity),
-            CHHapticEventParameter(parameterID: .hapticSharpness, value: sharpness),
-        ], relativeTime: 0)
-        if let p = try? CHHapticPattern(events: [e], parameters: []), let pl = try? h.makePlayer(with: p) {
-            try? pl.start(atTime: CHHapticTimeImmediate)
-        }
-    }
-
-    init() {
-        NotificationCenter.default.addObserver(forName: .GCControllerDidConnect, object: nil, queue: .main) { [weak self] _ in
-            self?.pickController()
-        }
-        NotificationCenter.default.addObserver(forName: .GCControllerDidDisconnect, object: nil, queue: .main) { [weak self] _ in
-            self?.pickController()
-        }
-        GCController.shouldMonitorBackgroundEvents = false
-        GCController.startWirelessControllerDiscovery(completionHandler: nil)
-        pickController()
-    }
-
-    private func pickController() {
-        let pads = GCController.controllers().filter { $0.extendedGamepad != nil }
-        let pick = GCController.current.flatMap { c in pads.contains(c) ? c : nil } ?? pads.first
-        if pick !== controller {
-            controller = pick
-            prevButtons.removeAll()
-            setupHaptics()
-        }
-    }
-
-    private func ensureController() {
-        if controller == nil {
-            pickController()
-        }
-    }
-
-    private func setupHaptics() {
-        haptics?.stop()
-        haptics = nil
-        guard let c = controller,
-              let h = c.haptics?.createEngine(withLocality: .default) ?? c.haptics?.createEngine(withLocality: .handles) else {
-            return
-        }
-        h.isAutoShutdownEnabled = false
-        h.resetHandler = { [weak h] in try? h?.start() }
-        do {
-            try h.start()
-            haptics = h
-        } catch {
-            haptics = nil
-        }
+        guard controllerEnabled else { return }
+        controllerMonitor.playKick(intensity: intensity, sharpness: sharpness)
     }
 
     /// Heavy impact transient followed by a decaying explosion rumble when the player crashes or is blown up.
     func playCrashRumble() {
         guard controllerEnabled else { return }
-        ensureController()
-        if haptics == nil { setupHaptics() }
-        guard let h = haptics else { return }
-        try? h.start()
-
-        let impact = CHHapticEvent(
-            eventType: .hapticTransient,
-            parameters: [
-                CHHapticEventParameter(parameterID: .hapticIntensity, value: 1.0),
-                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.95),
-            ],
-            relativeTime: 0
+        controllerMonitor.playRumble(
+            impactIntensity: 1.0,
+            impactSharpness: 0.95,
+            continuousIntensity: 0.95,
+            continuousSharpness: 0.25,
+            duration: 0.70,
+            decayTail: true
         )
-        let boom = CHHapticEvent(
-            eventType: .hapticContinuous,
-            parameters: [
-                CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.95),
-                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.25),
-            ],
-            relativeTime: 0.04,
-            duration: 0.70
-        )
-        let decay = CHHapticParameterCurve(
-            parameterID: .hapticIntensityControl,
-            controlPoints: [
-                CHHapticParameterCurve.ControlPoint(relativeTime: 0.04, value: 1.0),
-                CHHapticParameterCurve.ControlPoint(relativeTime: 0.25, value: 0.75),
-                CHHapticParameterCurve.ControlPoint(relativeTime: 0.55, value: 0.30),
-                CHHapticParameterCurve.ControlPoint(relativeTime: 0.74, value: 0.0),
-            ],
-            relativeTime: 0
-        )
-        guard let pattern = try? CHHapticPattern(events: [impact, boom], parameterCurves: [decay]),
-              let player = try? h.makePlayer(with: pattern) else {
-            return
-        }
-        try? player.start(atTime: CHHapticTimeImmediate)
-    }
-
-    private func edge(_ key: String, _ now: Bool) -> Bool {
-        let was = prevButtons[key] ?? false
-        prevButtons[key] = now
-        return now && !was
     }
 
     func setDevices(mouse: Bool, controller enable: Bool) {
@@ -241,11 +144,7 @@ final class InputManager {
     }
 
     func syncControllerEdges() {
-        guard let pad = controller?.extendedGamepad else { return }
-        prevButtons["a"] = pad.buttonA.isPressed
-        prevButtons["b"] = pad.buttonB.isPressed
-        prevButtons["menu"] = pad.buttonMenu.isPressed
-        prevButtons["options"] = (pad.buttonOptions?.isPressed == true)
+        controllerMonitor.syncStandardEdges()
     }
 
     func consumePress(_ code: UInt16) -> Bool {
@@ -263,35 +162,24 @@ final class InputManager {
 
     func consumePause() -> Bool {
         var paused = consumePress(K.esc) || consumePress(K.p)
-        if controllerEnabled {
-            ensureController()
-            if let pad = controller?.extendedGamepad {
-                if edge("menu", pad.buttonMenu.isPressed) || edge("options", pad.buttonOptions?.isPressed == true) {
-                    paused = true
-                }
-            }
+        if controllerEnabled && controllerMonitor.consumePauseEdge() {
+            paused = true
         }
         return paused
     }
 
     func consumeBack() -> Bool {
         var back = consumePress(K.esc)
-        if controllerEnabled {
-            ensureController()
-            if let pad = controller?.extendedGamepad, edge("b", pad.buttonB.isPressed) {
-                back = true
-            }
+        if controllerEnabled && controllerMonitor.consumeBackEdge() {
+            back = true
         }
         return back
     }
 
     func consumeStart() -> Bool {
         var go = consumePress(K.space) || consumePress(K.ret)
-        if controllerEnabled {
-            ensureController()
-            if let pad = controller?.extendedGamepad, edge("a", pad.buttonA.isPressed) {
-                go = true
-            }
+        if controllerEnabled && controllerMonitor.consumeStartEdge() {
+            go = true
         }
         return go
     }
@@ -315,18 +203,15 @@ final class InputManager {
             if mouseLeftJustPressed { state.firePressed = true }
         }
 
-        if controllerEnabled {
-            ensureController()
-            if let pad = controller?.extendedGamepad {
-                let x = pad.leftThumbstick.xAxis.value
-                let y = pad.leftThumbstick.yAxis.value
-                if x < -0.25 || pad.dpad.left.isPressed { state.left = true }
-                if x > 0.25 || pad.dpad.right.isPressed { state.right = true }
-                if y > 0.25 || pad.dpad.up.isPressed { state.up = true }
-                if y < -0.25 || pad.dpad.down.isPressed { state.down = true }
-                if pad.buttonA.isPressed || pad.rightTrigger.value > 0.25 || pad.rightShoulder.isPressed {
-                    state.fireHeld = true
-                }
+        if controllerEnabled, let pad = controllerMonitor.extendedGamepad {
+            let x = pad.leftThumbstick.xAxis.value
+            let y = pad.leftThumbstick.yAxis.value
+            if x < -0.25 || pad.dpad.left.isPressed { state.left = true }
+            if x > 0.25 || pad.dpad.right.isPressed { state.right = true }
+            if y > 0.25 || pad.dpad.up.isPressed { state.up = true }
+            if y < -0.25 || pad.dpad.down.isPressed { state.down = true }
+            if pad.buttonA.isPressed || pad.rightTrigger.value > 0.25 || pad.rightShoulder.isPressed {
+                state.fireHeld = true
             }
         }
 

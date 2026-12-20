@@ -10,6 +10,9 @@ let package = Package(
         .library(name: "FortressCore", targets: ["FortressCore"]),
         .executable(name: "FortressApp", targets: ["FortressApp"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.0.0")
+    ],
     targets: [
         .target(
             name: "FortressCore",
@@ -17,7 +20,11 @@ let package = Package(
         ),
         .executableTarget(
             name: "FortressApp",
-            dependencies: ["FortressCore"],
+            dependencies: [
+                "FortressCore",
+                .product(name: "BBCController", package: "BBCGameKit"),
+                .product(name: "BBCFrame", package: "BBCGameKit")
+            ],
             path: "Sources/FortressApp",
             linkerSettings: [
                 .linkedFramework("AppKit"),

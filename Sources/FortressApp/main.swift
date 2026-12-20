@@ -1,4 +1,5 @@
 import AppKit
+import BBCFrame
 import FortressCore
 import MetalKit
 
@@ -52,7 +53,7 @@ final class GameView: MTKView {
     override func mouseDown(with event: NSEvent) {
         let vp = viewPoint(event)
         if layout.strip.contains(vp) {
-            if let i = KeyStrip.hit(layout.strip, vp) { scene?.pressKey(i + 1) }
+            if let f = KeyStrip.fKeyNumber(at: vp, in: layout.strip) { scene?.pressKey(f) }
             return
         }
         inputManager?.mouseMoved(to: picturePoint(event))
@@ -137,6 +138,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
         appMenu.addItem(withTitle: "Quit FORTRESS", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
 
+        let gameItem = NSMenuItem()
+        main.addItem(gameItem)
+        let gameMenu = NSMenu(title: "Game")
+        gameMenu.addItem(withTitle: "Pause / Resume (F2)", action: #selector(pauseResumeMenu), keyEquivalent: "")
+        gameMenu.addItem(withTitle: "End Current Game (F11)", action: #selector(endGameMenu), keyEquivalent: "")
+        gameItem.submenu = gameMenu
+
         let viewItem = NSMenuItem()
         main.addItem(viewItem)
         let viewMenu = NSMenu(title: "View")
@@ -149,6 +157,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
 
     func toggleFullScreen() { window.toggleFullScreen(nil) }
     func updateDisplayModeMenu() {}
+    @objc private func pauseResumeMenu() { scene?.pressKey(2) }
+    @objc private func endGameMenu() { scene?.pressKey(11) }
     @objc private func toggleDisplayModeMenu() { scene?.cycleDisplayMode() }
     @objc private func toggleFullScreenMenu() { toggleFullScreen() }
 

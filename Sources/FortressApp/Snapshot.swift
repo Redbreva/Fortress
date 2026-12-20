@@ -1,3 +1,4 @@
+import BBCFrame
 import CoreGraphics
 import Foundation
 import FortressCore
@@ -76,7 +77,7 @@ enum SnapshotRunner {
             let scene = GameScene(renderer: renderer, audio: audio, input: input, game: game)
             scene.hostViewSize = viewSize
             scene.stripRect = layout.strip
-            scene.controlMode = .keys
+            scene.controllerSession.selectMode(.keys)
             setup(scene)
 
             scene.buildFrame(into: frame)

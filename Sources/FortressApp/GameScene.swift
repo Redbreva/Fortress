@@ -1,4 +1,6 @@
 import AppKit
+import BBCController
+import BBCFrame
 import FortressCore
 import simd
 
@@ -29,13 +31,11 @@ final class GameScene {
             game.rulesMode = rulesMode
         }
     }
+    let controllerSession: BBCControllerSession
+
     var controlMode: ControlMode {
-        didSet {
-            UserDefaults.standard.set(controlMode.rawValue, forKey: "controlMode")
-            input.setDevices(mouse: controlMode == .mouse, controller: controlMode == .joystick)
-        }
+        controllerSession.mode
     }
-    let controlModes: [ControlMode] = [.keys, .mouse, .joystick]
 
     var activePage: Page?
     var stripHover: Int?
@@ -79,10 +79,11 @@ final class GameScene {
         self.input = input
         self.game = game
 
-        let savedCtrl = UserDefaults.standard.string(forKey: "controlMode")
-        let initialCtrl = savedCtrl.flatMap(ControlMode.init(rawValue:)) ?? .keys
-        self.controlMode = initialCtrl
-        input.setDevices(mouse: initialCtrl == .mouse, controller: initialCtrl == .joystick)
+        self.controllerSession = BBCControllerSession(
+            monitor: input.controllerMonitor,
+            allowedModes: [.keys, .mouse, .joystick]
+        )
+        input.setDevices(mouse: controllerSession.isMouseActive, controller: controllerSession.isJoystickActive)
 
         if UserDefaults.standard.object(forKey: "displayMode") != nil {
             let dm = UserDefaults.standard.integer(forKey: "displayMode")
@@ -136,7 +137,9 @@ final class GameScene {
         let f5State: StripKey.State = isTitle ? (activePage == .scores ? .on : .normal) : .dim
         let f6State: StripKey.State = isTitle ? (activePage == .controls ? .on : .normal) : .dim
         let f7State: StripKey.State = isTitle ? (activePage == .briefing ? .on : .normal) : .dim
-        let f8State: StripKey.State = (isTitle || isPaused) ? .normal : .dim
+        let f8State: StripKey.State = (isTitle || isPaused)
+            ? (controllerSession.f8IsHighlighted ? .on : .normal)
+            : .dim
         let f9State: StripKey.State = (isTitle || isPaused) ? (rulesMode == .arcade ? .on : .normal) : .dim
         let f11State: StripKey.State = isTitle ? .dim : .normal
         let f12State: StripKey.State = (displayMode == .modern) ? .on : .normal
@@ -152,7 +155,7 @@ final class GameScene {
             StripKey(label: "F8", title: "CONTROL", status: controlMode.title, state: f8State),
             StripKey(label: "F9", title: "RULES", status: rulesMode.title, state: f9State),
             StripKey(label: "F10", title: "FULLSCRN", state: .normal),
-            StripKey(label: "F11", title: "TITLE", state: f11State),
+            StripKey.endGame(isActiveGame: isPlaying || isPaused, state: f11State),
             StripKey(label: "F12", title: "HI-RES", status: displayMode == .modern ? "ON" : "BBC", state: f12State),
         ]
     }
@@ -162,14 +165,17 @@ final class GameScene {
         case 1:
             if game.phase == .title {
                 activePage = nil
+                controllerSession.clearPauseBanner()
                 fx.clear()
                 game.rulesMode = rulesMode
                 game.startNewGame()
             } else if game.phase == .paused {
+                controllerSession.clearPauseBanner()
                 game.togglePause()
             }
         case 2:
             if game.phase == .playing || game.phase == .paused {
+                if game.phase == .paused { controllerSession.clearPauseBanner() }
                 game.togglePause()
                 input.clearFramePresses()
                 input.syncControllerEdges()
@@ -186,9 +192,8 @@ final class GameScene {
             if game.phase == .title { activePage = (activePage == .briefing) ? nil : .briefing }
         case 8:
             if game.phase == .title || game.phase == .paused {
-                if let idx = controlModes.firstIndex(of: controlMode) {
-                    controlMode = controlModes[(idx + 1) % controlModes.count]
-                }
+                controllerSession.cycleMode()
+                input.setDevices(mouse: controllerSession.isMouseActive, controller: controllerSession.isJoystickActive)
             }
         case 9:
             if game.phase == .title || game.phase == .paused {
@@ -199,6 +204,7 @@ final class GameScene {
         case 11:
             if game.phase != .title {
                 activePage = nil
+                controllerSession.clearPauseBanner()
                 nameBuffer = ""
                 fx.clear()
                 game.abandonToHighScoreOrTitle()
@@ -225,7 +231,17 @@ final class GameScene {
 
     func update(dt: Double, pictureSize: CGSize, into frame: FrameData) {
         animTime += dt
-        input.setDevices(mouse: controlMode == .mouse, controller: controlMode == .joystick)
+        let ctrlTick = controllerSession.tick(
+            dt: dt,
+            isPlaying: game.phase == .playing,
+            isPaused: game.phase == .paused,
+            allowBatteryPopup: (game.phase == .playing || game.phase == .title)
+        )
+        input.setDevices(mouse: controllerSession.isMouseActive, controller: controllerSession.isJoystickActive)
+        if ctrlTick.shouldAutoPause {
+            game.togglePause()
+            input.clearFramePresses()
+        }
 
         for (code, fNum) in KeyStrip.fKeyCodes {
             if input.consumePress(code) { pressKey(fNum) }
@@ -244,6 +260,7 @@ final class GameScene {
                 _ = input.pollGameInput(pictureSize: pictureSize, mouseTargetMapper: nil)
             } else if input.consumeStart() {
                 activePage = nil
+                controllerSession.clearPauseBanner()
                 fx.clear()
                 game.rulesMode = rulesMode
                 game.startNewGame()
@@ -253,6 +270,7 @@ final class GameScene {
             }
         case .paused:
             if input.consumePause() || input.consumeStart() || input.consumeBack() {
+                controllerSession.clearPauseBanner()
                 game.togglePause()
                 input.clearFramePresses()
                 input.syncControllerEdges()
@@ -461,6 +479,14 @@ final class GameScene {
             }
             drawScoreLine(into: &hud)
             drawBottomHUD(into: &hud, sprites: &hudSprites)
+        }
+
+        if controllerSession.showLowBatteryBanner {
+            BBCOverlay.drawLowBatteryBanner(
+                percent: controllerSession.lowBatteryToastPercent,
+                time: animTime,
+                into: &hud
+            )
         }
 
         frame.world = world.items
@@ -1241,14 +1267,14 @@ final class GameScene {
                 ("SOUND / MUSIC", "F3 SOUND · F4 SYNTHWAVE MUSIC"),
                 ("RULES MODE", "F9: ARCADE (ZAXXON) / BBC (1983)"),
                 ("DISPLAY MODE", "F12 OR G: HI-RES / BBC MICRO"),
-                ("FULL SCREEN", "F10 OR CTRL+CMD+F"),
+                ("FULLSCRN / END GAME", "F10 (CTRL+CMD+F) · F11 (END GAME / TITLE)"),
             ]
             for (i, row) in rows.enumerated() {
                 let y = Float(566 - i * 40)
                 b.text(row.0, x: 140, y: y, size: 17, style: .micro, align: .left, color: Self.bbcCyan)
                 b.text(row.1, x: 430, y: y, size: 17, style: .micro, align: .left, color: Self.bbcWhite)
             }
-            b.text("F8: \(controlMode.title)  ·  F9: \(rulesMode.title)  ·  F12: \(displayMode.title)", x: Self.picW * 0.5, y: 122, size: 16, style: .micro, align: .center, color: Self.bbcYellow)
+            b.text("F8: \(controllerSession.statusText(showNoController: true))  ·  F9: \(rulesMode.title)  ·  F12: \(displayMode.title)", x: Self.picW * 0.5, y: 122, size: 16, style: .micro, align: .center, color: Self.bbcYellow)
         case .briefing:
             b.text("MISSION BRIEFING", x: Self.picW * 0.5, y: 632, size: 30, style: .title, align: .center, color: Self.bbcYellow)
             b.text("FORTRESS 1 → SPACE SECTOR → FORTRESS 2 & ZAXXON MECH", x: Self.picW * 0.5, y: 584, size: 16, style: .micro, align: .center, color: Self.bbcCyan)
@@ -1300,10 +1326,31 @@ final class GameScene {
     }
 
     private func drawPausedOverlay(into b: inout SpriteBatch) {
-        b.rect(x: 192, y: 250, w: 640, h: 240, color: Self.bbcBlack)
-        b.rect(x: 198, y: 256, w: 628, h: 228, color: color(0.04, 0.07, 0.18, 0.96))
-        b.text("PAUSED", x: Self.picW * 0.5, y: 404, size: 40, style: .title, align: .center, color: Self.bbcYellow)
-        b.text("F1, F2, ESC OR ✕ / A / OPTIONS TO RESUME · F11 TITLE", x: Self.picW * 0.5, y: 344, size: 14, style: .micro, align: .center, color: Self.bbcWhite)
-        b.text("F8: \(controlMode.title)  ·  F9: \(rulesMode.title)  ·  F12: \(displayMode.title)", x: Self.picW * 0.5, y: 300, size: 15, style: .micro, align: .center, color: Self.bbcCyan)
+        let statusLine = "F8: \(controllerSession.statusText(showNoController: false))  ·  F9: \(rulesMode.title)  ·  F12: \(displayMode.title)"
+        switch controllerSession.pauseBanner {
+        case .disconnected:
+            b.rect(x: 152, y: 226, w: 720, h: 286, color: Self.bbcBlack)
+            b.rect(x: 158, y: 232, w: 708, h: 274, color: color(0.04, 0.07, 0.18, 0.96))
+            b.text("PAUSED", x: Self.picW * 0.5, y: 436, size: 38, style: .title, align: .center, color: Self.bbcYellow)
+            b.text("CONTROLLER DISCONNECTED", x: Self.picW * 0.5, y: 386, size: 18, style: .micro, align: .center, color: color(1.0, 0.38, 0.24))
+            b.text("RECONNECT CONTROLLER OR PRESS SPACE / F1 FOR KEYS", x: Self.picW * 0.5, y: 346, size: 13, style: .micro, align: .center, color: Self.bbcWhite)
+            b.text("F11 TO END GAME (RETURN TO TITLE)", x: Self.picW * 0.5, y: 308, size: 14, style: .micro, align: .center, color: Self.bbcYellow)
+            b.text(statusLine, x: Self.picW * 0.5, y: 262, size: 14, style: .micro, align: .center, color: Self.bbcCyan)
+        case .reconnected:
+            b.rect(x: 162, y: 226, w: 700, h: 286, color: Self.bbcBlack)
+            b.rect(x: 168, y: 232, w: 688, h: 274, color: color(0.04, 0.07, 0.18, 0.96))
+            b.text("PAUSED", x: Self.picW * 0.5, y: 436, size: 38, style: .title, align: .center, color: Self.bbcYellow)
+            b.text("CONTROLLER RECONNECTED", x: Self.picW * 0.5, y: 386, size: 18, style: .micro, align: .center, color: color(0.45, 0.96, 0.44))
+            b.text("PRESS F1, F2, SPACE OR ✕ / A / OPTIONS TO RESUME", x: Self.picW * 0.5, y: 346, size: 14, style: .micro, align: .center, color: Self.bbcWhite)
+            b.text("F11 TO END GAME (RETURN TO TITLE)", x: Self.picW * 0.5, y: 308, size: 14, style: .micro, align: .center, color: Self.bbcYellow)
+            b.text(statusLine, x: Self.picW * 0.5, y: 262, size: 14, style: .micro, align: .center, color: Self.bbcCyan)
+        case .none:
+            b.rect(x: 172, y: 238, w: 680, h: 262, color: Self.bbcBlack)
+            b.rect(x: 178, y: 244, w: 668, h: 250, color: color(0.04, 0.07, 0.18, 0.96))
+            b.text("PAUSED", x: Self.picW * 0.5, y: 418, size: 40, style: .title, align: .center, color: Self.bbcYellow)
+            b.text("F1, F2, ESC OR ✕ / A / OPTIONS TO RESUME", x: Self.picW * 0.5, y: 358, size: 15, style: .micro, align: .center, color: Self.bbcWhite)
+            b.text("F11 TO END GAME (RETURN TO TITLE)", x: Self.picW * 0.5, y: 320, size: 15, style: .micro, align: .center, color: Self.bbcYellow)
+            b.text(statusLine, x: Self.picW * 0.5, y: 274, size: 15, style: .micro, align: .center, color: Self.bbcCyan)
+        }
     }
 }

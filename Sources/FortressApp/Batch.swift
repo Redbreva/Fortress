@@ -1,3 +1,4 @@
+import BBCFrame
 import CoreGraphics
 import simd
 
@@ -136,5 +137,15 @@ struct SpriteBatch {
             sprite("dot", x: cx, y: y + size * 0.3, w: w * 1.3 + size * 2, h: size * 2.2, color: glow(c, glowStrength * 0.25))
         }
         text(s, x: x, y: y, size: size, style: style, align: align, color: c, tracking: tracking)
+    }
+}
+
+extension SpriteBatch: BBCFrameDrawer {
+    mutating func bbcRect(x: Float, y: Float, w: Float, h: Float, color: BBCRGBA) {
+        rect(x: x, y: y, w: w, h: h, color: color)
+    }
+
+    mutating func bbcCenteredText(_ text: String, x: Float, y: Float, size: Float, color: BBCRGBA) {
+        self.text(text, x: x, y: y, size: size, style: .mono, align: .center, color: color)
     }
 }
