@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false
         )
-        window.title = "FORTRESS"
+        window.title = "Fortress"
         window.collectionBehavior = [.fullScreenPrimary]
         window.contentMinSize = NSSize(width: 640, height: 520)
         window.contentAspectRatio = FrameLayout.logical
