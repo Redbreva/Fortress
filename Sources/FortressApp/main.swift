@@ -1,4 +1,5 @@
 import AppKit
+import BBCAppShell
 import BBCFrame
 import FortressCore
 import MetalKit
@@ -85,22 +86,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
         renderer = r
         buildMenu()
 
-        let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let k = min(1.4, min(screen.width * 0.9 / FrameLayout.logical.width, screen.height * 0.9 / FrameLayout.logical.height))
-        let w = FrameLayout.logical.width * k, h = FrameLayout.logical.height * k
-        let rect = NSRect(x: screen.midX - w / 2, y: screen.midY - h / 2, width: w, height: h)
-        window = NSWindow(
-            contentRect: rect,
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered, defer: false
-        )
-        window.title = "Fortress"
-        window.collectionBehavior = [.fullScreenPrimary]
-        window.contentMinSize = NSSize(width: 640, height: 520)
-        window.contentAspectRatio = FrameLayout.logical
-        window.backgroundColor = .black
-        window.delegate = self
-        window.acceptsMouseMovedEvents = true
+        window = BBCAppShell.makeWindow(BBCWindowConfig(title: "Fortress"), delegate: self)
+        let rect = window.contentRect(forFrameRect: window.frame)
 
         view = GameView(frame: NSRect(origin: .zero, size: rect.size), device: device)
         view.colorPixelFormat = r.outputFormat
@@ -127,40 +114,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
     }
 
     private func buildMenu() {
-        let main = NSMenu()
-        let appItem = NSMenuItem()
-        main.addItem(appItem)
-        let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "About FORTRESS", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
-        appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide FORTRESS", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit FORTRESS", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        appItem.submenu = appMenu
-
-        let gameItem = NSMenuItem()
-        main.addItem(gameItem)
-        let gameMenu = NSMenu(title: "Game")
-        gameMenu.addItem(withTitle: "Pause / Resume (F2)", action: #selector(pauseResumeMenu), keyEquivalent: "")
-        gameMenu.addItem(withTitle: "End Current Game (F11)", action: #selector(endGameMenu), keyEquivalent: "")
-        gameItem.submenu = gameMenu
-
-        let viewItem = NSMenuItem()
-        main.addItem(viewItem)
-        let viewMenu = NSMenu(title: "View")
-        viewMenu.addItem(withTitle: "Hi-Res / BBC Micro Picture", action: #selector(toggleDisplayModeMenu), keyEquivalent: "g")
-        let fs = viewMenu.addItem(withTitle: "Toggle Full Screen", action: #selector(toggleFullScreenMenu), keyEquivalent: "f")
-        fs.keyEquivalentModifierMask = [.command, .control]
-        viewItem.submenu = viewMenu
-        NSApp.mainMenu = main
+        BBCAppShell.installStandardMenu(BBCMenuConfig(
+            appName: "Fortress",
+            onPauseResume: { [weak self] in self?.scene?.pressKey(2) },
+            onEndGame: { [weak self] in self?.scene?.pressKey(11) },
+            onToggleDisplayMode: { [weak self] in self?.scene?.cycleDisplayMode() },
+            onToggleFullScreen: { [weak self] in self?.toggleFullScreen() }
+        ))
     }
 
     func toggleFullScreen() { window.toggleFullScreen(nil) }
     func updateDisplayModeMenu() {}
-    @objc private func pauseResumeMenu() { scene?.pressKey(2) }
-    @objc private func endGameMenu() { scene?.pressKey(11) }
-    @objc private func toggleDisplayModeMenu() { scene?.cycleDisplayMode() }
-    @objc private func toggleFullScreenMenu() { toggleFullScreen() }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
@@ -187,13 +151,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
 }
 
 // CLI modes: --icon <png> and --snapshot <dir>
-let args = CommandLine.arguments
-if let i = args.firstIndex(of: "--icon"), i + 1 < args.count {
-    IconRenderer.renderPNG(to: URL(fileURLWithPath: args[i + 1]))
-    exit(0)
-}
-if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
-    SnapshotRunner.run(outputDir: URL(fileURLWithPath: args[i + 1]))
+if BBCAppShell.handleStandardCLI(
+    onIcon: { IconRenderer.renderPNG(to: $0) },
+    onSnapshot: { SnapshotRunner.run(outputDir: $0) }
+) {
     exit(0)
 }
 
