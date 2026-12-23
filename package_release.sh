@@ -3,7 +3,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-VERSION="${1:-1.0}"
+VERSION="${1:-1.1}"
 NAME="Fortress-v${VERSION}-macOS-arm64"
 BUILD_DIR="${FORTRESS_BUILD_DIR:-$HOME/Developer/Builds/Fortress}"
 DIST="$BUILD_DIR/dist"

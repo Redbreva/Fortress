@@ -1,10 +1,16 @@
-# Fortress — v1.0 (Zaxxon 2027 Hi-Res & BBC Micro Edition for macOS)
+# Fortress — v1.1 (Zaxxon 2027 Hi-Res & BBC Micro Edition for macOS)
 
 A native macOS port and modern 2027 Hi-Res reimagining of **Fortress** — Mat Newman / Amcom's 1983 BBC Micro Model B isometric shoot-'em-up (published by PACE Software), the BBC Micro's unofficial conversion of Sega's arcade classic *Zaxxon* (1982).
 
 > **v1.0 highlights:** Play in **2027 Hi-Res HDR** mode (3D isometric armored bulkheads, riveted steel decks, dynamic point lighting, 4-level Metal bloom + ACES tone mapping, procedural synthwave soundtrack, Arcade *Zaxxon* Altimeter, **Space Sector** dogfight with ringed gas giant, and the 8-HP **Zaxxon Mech Boss** in Fortress 2) — or press **`F12`** / **`G`** at any time for **razor-sharp authentic 1983 BBC Micro MODE 1**.
 
-## Gallery (v1.0)
+## What's New in v1.1
+
+- **Losing the controller pauses the game**, and the pause screen says when it has reconnected. `Space` or `F1` carries on with the keyboard.
+- **Low-battery warning** for the controller.
+- **A clearer pause screen**, showing which controls are chosen and that `F11` ends the game.
+
+## Gallery
 
 | Hi-Res Title (2027 Edition) | Authentic BBC Micro Title (F12) |
 |---|---|

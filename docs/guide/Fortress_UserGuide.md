@@ -1,6 +1,6 @@
 ---
 title: Fortress
-subtitle: macOS Native Edition — Version 1.0
+subtitle: macOS Native Edition — Version 1.1
 cover: ../00_title.png
 cover_alt: Fortress 2027 Hi-Res Edition title screen
 palette: 0A1432 00A8E8 E8F4FF
@@ -71,11 +71,13 @@ The game runs in a fixed **4:3 picture (1024 × 768)** above a strip of twelve r
 | F11 | **TITLE:** end the current run and return to the title screen (saves initials if you qualify) |
 | F12 | **HI-RES:** switch live between **2027 Hi-Res HDR** and **BBC Micro MODE 1** |
 
+\pagebreak
+
 # Controls & Game Controllers
 
 The keyboard always works. Press **F8** (on the title screen or while paused) to choose **KEYS** (default), **MOUSE**, or **JOYSTICK** (DualSense / Xbox). Your display, rules, and control preferences are remembered between launches.
 
-If a controller disconnects mid-game, **Fortress keeps keyboard controls immediately active** so you stay in command. On DualSense / Xbox controllers, rumble marks crashes and explosions, the **light bar** shifts colour with remaining fuel, and the adaptive **R2 trigger** adds tactile weapon resistance.
+If a controller disconnects or runs flat mid-game, **Fortress pauses automatically**: reconnect to resume on the controller, or press **Space** or **F1** to keep playing on the keyboard. A message warns you when its battery is low. On DualSense / Xbox controllers, rumble marks crashes and explosions, the **light bar** shifts colour with remaining fuel, and the adaptive **R2 trigger** adds tactile weapon resistance.
 
 | Action | Keyboard | Mouse / Trackpad (F8 MOUSE) | DualSense / Xbox (F8 JOYSTICK) |
 |---|---|---|---|
