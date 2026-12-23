@@ -19,8 +19,8 @@ if [[ ! -x "$BIN_PATH" ]]; then
 fi
 
 APP_NAME="Fortress.app"
-VERSION="1.1.0"
-BUILD_NUM="3"
+VERSION="1.2.0"
+BUILD_NUM="4"
 
 WORK="$(mktemp -d)"
 APP="$WORK/$APP_NAME"

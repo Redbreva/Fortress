@@ -1,10 +1,16 @@
-# Fortress — v1.1 (Zaxxon 2027 Hi-Res & BBC Micro Edition for macOS)
+# Fortress — v1.2 (Zaxxon 2027 Hi-Res & BBC Micro Edition for macOS)
 
 A native macOS port and modern 2027 Hi-Res reimagining of **Fortress** — Mat Newman / Amcom's 1983 BBC Micro Model B isometric shoot-'em-up (published by PACE Software), the BBC Micro's unofficial conversion of Sega's arcade classic *Zaxxon* (1982).
 
 > **v1.0 highlights:** Play in **2027 Hi-Res HDR** mode (3D isometric armored bulkheads, riveted steel decks, dynamic point lighting, 4-level Metal bloom + ACES tone mapping, procedural synthwave soundtrack, Arcade *Zaxxon* Altimeter, **Space Sector** dogfight with ringed gas giant, and the 8-HP **Zaxxon Mech Boss** in Fortress 2) — or press **`F12`** / **`G`** at any time for **razor-sharp authentic 1983 BBC Micro MODE 1**.
 
-## What's New in v1.1
+## What's New in v1.2
+
+- **The game starts in the BBC Micro picture the first time** you play, in place of Hi-Res. After that it starts in whichever you last chose with `F12`, as before; a choice you have already saved is kept.
+
+The game is unchanged.
+
+## What Was New in v1.1
 
 - **Losing the controller pauses the game**, and the pause screen says when it has reconnected. `Space` or `F1` carries on with the keyboard.
 - **Low-battery warning** for the controller.
@@ -26,7 +32,7 @@ A native macOS port and modern 2027 Hi-Res reimagining of **Fortress** — Mat N
 
 ## What's in v1.0
 
-- **2027 Hi-Res HDR Metal Pipeline (default):**
+- **2027 Hi-Res HDR Metal Pipeline:**
   - Linear `.rgba16Float` HDR rendering with **4-level bloom** and **ACES filmic tone mapping**.
   - Exact inverse-isometric **riveted steel deck** shader with recessed cooling grates, industrial yellow/black hazard stripes, deep-space nebula, warp-speed streaks, a sunlit **ringed gas giant** in Space Sector, and **8 real-time dynamic HDR point lights** (thrusters, plasma bolts, force-fields, rockets, mech core).
   - True **3D isometric armored walls** (`quad` shader projection) with beveled roof caps, `"MAT-83"` armor stencil homage, flashing amber beacons, and sizzling crimson-orange 5-beam HDR electric force-field gates.

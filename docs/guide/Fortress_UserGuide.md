@@ -1,6 +1,6 @@
 ---
 title: Fortress
-subtitle: macOS Native Edition — Version 1.1
+subtitle: macOS Native Edition — Version 1.2
 cover: ../00_title.png
 cover_alt: Fortress 2027 Hi-Res Edition title screen
 palette: 0A1432 00A8E8 E8F4FF
@@ -94,7 +94,7 @@ The pointer stays a standard arrow and is always visible; clicking never starts 
 
 # Display, Audio & Saves
 
-- **Display Modes:** Press **F12** (or **G**) at any time to switch between **2027 Hi-Res HDR** and authentic **1983 BBC Micro MODE 1**. Press **F10** (or **⌃⌘F**) for full screen.
+- **Display Modes:** Press **F12** (or **G**) at any time to switch between **2027 Hi-Res HDR** and authentic **1983 BBC Micro MODE 1**. Press **F10** (or **⌃⌘F**) for full screen. The first time you play, the game starts in the BBC Micro picture; after that it starts in whichever you used last.
 - **Audio:** Stereo sound adapts automatically — procedural **2027 synthwave music** (**F4**) and punchy sci-fi SFX in Hi-Res, or authentic BBC Micro chip tones (altitude-pitched engine hum, laser sweep, noise explosions, low-fuel warning) in classic mode.
 - **Saved Progress & High Scores:** Top 10 “The terrific ten...” (seeded with the original *Amcom* / *Mat Newman* defaults) saves automatically to `~/Library/Application Support/Fortress/highscores.json`.
 
