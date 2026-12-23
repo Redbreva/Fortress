@@ -1084,7 +1084,7 @@ final class GameScene {
         b.rect(x: 182, y: 696, w: 660, h: 4, color: Self.bbcCyan)
         b.rect(x: 182, y: 582, w: 660, h: 4, color: color(0.95, 0.25, 0.22, 1))
         b.text("FORTRESS", x: Self.picW * 0.5, y: 618, size: 70, style: .display, align: .center, color: Self.bbcWhite, tracking: 8)
-        b.text("ZAXXON 2027 HI-RES EDITION · v1.2", x: Self.picW * 0.5, y: 593, size: 14, style: .mono, align: .center, color: Self.bbcCyan, tracking: 2)
+        b.text("ZAXXON 2027 HI-RES EDITION · v1.3", x: Self.picW * 0.5, y: 593, size: 14, style: .mono, align: .center, color: Self.bbcCyan, tracking: 2)
 
         if Int(animTime * 2.2) % 2 == 0 {
             let prompt = (controlMode == .joystick) ? "PRESS SPACE, F1 OR ✕ / A TO PLAY" : "PRESS SPACE OR F1 TO PLAY"
@@ -1292,7 +1292,7 @@ final class GameScene {
         ]
         BBCTitle.draw("FORTRESS", into: &b, cx: Self.picW * 0.5, cy: 560, width: 760, maxPixel: 14, rows: rows)
         b.rect(x: 180, y: 468, w: 664, h: 36, color: Self.bbcBlack)
-        b.text("BBC MICRO (PACE SOFTWARE, 1983) · v1.2", x: Self.picW * 0.5, y: 480, size: 18, style: .micro, align: .center, color: Self.bbcCyan)
+        b.text("BBC MICRO (PACE SOFTWARE, 1983) · v1.3", x: Self.picW * 0.5, y: 480, size: 18, style: .micro, align: .center, color: Self.bbcCyan)
         if Int(animTime * 2.2) % 2 == 0 {
             let prompt = (controlMode == .joystick) ? "PRESS SPACE, F1 OR ✕ / A TO PLAY" : "PRESS SPACE OR F1 TO PLAY"
             b.rect(x: 200, y: 392, w: 624, h: 46, color: Self.bbcBlack)
