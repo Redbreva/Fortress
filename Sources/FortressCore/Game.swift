@@ -794,11 +794,20 @@ public final class FortressGame {
                 WorldObject(id: allocID(), kind: .largeWall, z: 34, minX: 35, maxX: 53, minAlt: 48, maxAlt: 64),
                 WorldObject(id: allocID(), kind: .fuel, z: 16, minX: 25, maxX: 37, minAlt: 0, maxAlt: 20),
                 WorldObject(id: allocID(), kind: .turret, z: 22, minX: 46, maxX: 58, minAlt: 0, maxAlt: 20),
-                WorldObject(id: allocID(), kind: .silo, z: 12, minX: 50, maxX: 62, minAlt: 0, maxAlt: 0),
+                WorldObject(id: allocID(), kind: .silo, z: 12, minX: 50, maxX: 62, minAlt: 0, maxAlt: 0, hasLaunchedRocket: true),
                 WorldObject(id: allocID(), kind: .fuel, z: 28, minX: 30, maxX: 42, minAlt: 0, maxAlt: 20),
             ]
-            rockets = [Rocket(id: allocID(), x: 56, alt: 16, z: 12, ttl: 18)]
+            rockets = [Rocket(id: allocID(), x: 56, alt: 16, z: 11, ttl: 18)]
             playerMissiles = [PlayerMissile(id: allocID(), x: 36, y: 172, z: 10)]
+            panelSpans = [PanelSpan(id: allocID(), startZ: -4, length: 4)]
+        case "silo_launch":
+            // Two loaded silos: the nearer one fires on the third tick, the other never does
+            playerX = 30
+            playerY = 176
+            objects = [
+                WorldObject(id: allocID(), kind: .silo, z: 23, minX: 36, maxX: 48, minAlt: 0, maxAlt: 0, siloFireMode: 0x80 + 12),
+                WorldObject(id: allocID(), kind: .silo, z: 34, minX: 36, maxX: 48, minAlt: 0, maxAlt: 0, siloFireMode: 0xC0),
+            ]
             panelSpans = [PanelSpan(id: allocID(), startZ: -4, length: 4)]
         case "electric":
             course.jumpToSection(5)

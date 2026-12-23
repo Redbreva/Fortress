@@ -238,4 +238,21 @@ final class FortressCoreTests: XCTestCase {
         XCTAssertEqual(g.score, startScore + 10_000)
         XCTAssertEqual(g.lastBonusText, "ZAXXON MECH DESTROYED +10000")
     }
+
+    /// The Hi-Res picture starts a rocket level with its silo by stepping back this first move (GameScene.RocketPose).
+    func testSiloLaunchEmptiesSiloAndStartsRocketOneMoveIn() {
+        let g = FortressGame()
+        g.configureSnapshotScene("silo_launch")
+        let idle = InputState()
+        g.stepTick(input: idle)
+        XCTAssertTrue(g.rockets.isEmpty)
+        XCTAssertFalse(g.objects[0].hasLaunchedRocket)
+        while g.rockets.isEmpty && g.tickCount < 20 { g.stepTick(input: idle) }
+        XCTAssertEqual(g.rockets.count, 1)
+        XCTAssertTrue(g.objects[0].hasLaunchedRocket)
+        XCTAssertFalse(g.objects[1].hasLaunchedRocket)
+        XCTAssertEqual(g.rockets[0].alt, 2)
+        XCTAssertEqual(g.rockets[0].z, g.objects[0].z - 1)
+        XCTAssertEqual(Double(g.rockets[0].x), g.objects[0].centerX)
+    }
 }

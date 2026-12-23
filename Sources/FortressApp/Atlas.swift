@@ -110,6 +110,20 @@ final class Atlas {
             }
             rects[name] = makeRect(ox, oy, sp.width, sp.height)
 
+            // The silo after launch: the BBC fills its 4 x 4 centre with colour 2 (unplot_new_rocket, &26ca)
+            if name == "sprite_silo" {
+                let (lx, ly) = reserve(w: sp.width, h: sp.height)
+                for ry in 0..<sp.height {
+                    for rx in 0..<sp.width {
+                        let isCentre = (4..<8).contains(rx) && (4..<8).contains(ry)
+                        let idx = isCentre ? 2 : Int(sp.pixels[ry * sp.width + rx])
+                        guard idx != 0 else { continue }
+                        putPixel(lx + rx, ly + ry, pal[idx].r, pal[idx].g, pal[idx].b, 255)
+                    }
+                }
+                rects["sprite_silo_launched"] = makeRect(lx, ly, sp.width, sp.height)
+            }
+
             // Also generate solid-white shadow mask silhouettes for aircraft (tinted black on draw)
             if name == "sprite_player_odd" || name == "sprite_player_even" ||
                 name == "sprite_fighter_even" || name == "sprite_fighter_odd" {

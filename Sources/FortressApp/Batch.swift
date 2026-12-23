@@ -32,6 +32,24 @@ struct SpriteBatch {
         items.append(SpriteInstance(posSize: SIMD4(x, y, w, h), uv: r.uv, color: c, extra: SIMD4(rotation, 0, 0, 0)))
     }
 
+    /// A sprite drawn only above a floor line that can curve: `floor` gives its height at a distance from the sprite's
+    /// middle. The sprite is cut into upright columns, each trimmed to the floor.
+    mutating func spriteAbove(_ name: String, x: Float, y: Float, w: Float, h: Float, columns: Int, color c: RGBA,
+                              floor: (Float) -> Float) {
+        let uv = atlas.rect(name).uv
+        let cw = w / Float(columns), top = y + h / 2
+        for i in 0..<columns {
+            let dx = -w / 2 + (Float(i) + 0.5) * cw
+            let bottom = max(y - h / 2, floor(dx))
+            guard bottom < top else { continue }
+            let u0 = uv.x + (uv.z - uv.x) * Float(i) / Float(columns)
+            let u1 = uv.x + (uv.z - uv.x) * Float(i + 1) / Float(columns)
+            let v1 = uv.y + (uv.w - uv.y) * (top - bottom) / h
+            items.append(SpriteInstance(posSize: SIMD4(x + dx, (top + bottom) / 2, cw, top - bottom),
+                                        uv: SIMD4(u0, uv.y, u1, v1), color: c, extra: SIMD4(0, 0, 0, 0)))
+        }
+    }
+
     /// Stretches a sprite between two points (beams, cables, streaks).
     mutating func segment(_ name: String, from a: SIMD2<Float>, to b: SIMD2<Float>, thickness: Float, color c: RGBA) {
         let d = b - a

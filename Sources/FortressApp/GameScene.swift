@@ -301,8 +301,12 @@ final class GameScene {
                 let pPos = Self.project(x: Float(game.playerX), alt: Float(game.playerAlt), z: 0)
                 if game.fuel > 0 { fx.spawnThruster(pos: pPos) }
                 for r in game.rockets where !r.exploding {
-                    let rp = Self.project(x: Float(r.x), alt: Float(r.alt), z: Float(r.z))
-                    fx.spawnRocketTrail(pos: rp)
+                    let pose = RocketPose(r, tickFraction: Float(game.subTickProgress))
+                    if pose.isInSilo {
+                        fx.spawnSiloSmoke(mouth: pose.mouth)
+                    } else {
+                        fx.spawnRocketTrail(pos: pose.center - SIMD2(0, 24))
+                    }
                 }
             }
         }
@@ -681,6 +685,55 @@ final class GameScene {
         }
     }
 
+    /// Where a Hi-Res rocket is drawn. It starts inside the silo with only its nose showing, climbs out past the front
+    /// rim, and has caught up with the simulation's own height ten ticks after launch. Drawing only: hits and timing
+    /// still use `Rocket` itself.
+    struct RocketPose {
+        static let size = SIMD2<Float>(28, 92)
+        /// Middle of the silo's round mouth above the deck point, and its half width and half height
+        static let mouthY: Float = 18.6
+        static let mouthRadius = SIMD2<Float>(17, 10.6)
+        private static let climbTicks: Float = 10
+        private static let startDepth: Float = 40
+
+        let center: SIMD2<Float>
+        let mouth: SIMD2<Float>
+        let rise: Float            // 0 waiting in the silo ... 1 caught up with the simulation
+
+        var isInSilo: Bool { center.y - Self.size.y / 2 < mouth.y }
+
+        init(deck: SIMD2<Float>, age: Float) {
+            let t = max(0, min(1, age / Self.climbTicks))
+            rise = t * t * (3 - 2 * t)
+            mouth = deck + SIMD2(0, Self.mouthY)
+            center = deck + SIMD2(0, 24 + age * 2 * GameScene.isoAltToSY - Self.startDepth * (1 - rise))
+        }
+
+        /// The simulation moves a rocket once on the tick that launches it (2 up, one row nearer), so step that back
+        /// to start level with its silo.
+        init(_ r: Rocket, tickFraction: Float) {
+            let row = Float(r.z + 1) - tickFraction
+            self.init(deck: GameScene.project(x: Float(r.x), alt: 0, z: row), age: Float(r.alt - 2) / 2 + tickFraction)
+        }
+
+        /// Height of the mouth's front rim, `dx` from its middle: nothing below it can be seen
+        func rimY(_ dx: Float) -> Float {
+            let u = min(1, abs(dx) / Self.mouthRadius.x)
+            return mouth.y - Self.mouthRadius.y * (1 - u * u).squareRoot()
+        }
+    }
+
+    private func drawHiResRocket(_ pose: RocketPose, into b: inout SpriteBatch) {
+        let size = RocketPose.size
+        guard pose.isInSilo else {
+            b.sprite("hires_rocket", x: pose.center.x, y: pose.center.y, w: size.x, h: size.y)
+            return
+        }
+        let shade = 0.5 + 0.5 * pose.rise
+        b.spriteAbove("hires_rocket", x: pose.center.x, y: pose.center.y, w: size.x, h: size.y, columns: 14,
+                      color: RGBA(shade, shade, shade, 1), floor: pose.rimY)
+    }
+
     private func drawHiResWorld(into b: inout SpriteBatch, additive add: inout SpriteBatch) {
         let interp = Float(game.subTickProgress)
         let dz = game.phase == .playing ? interp : 0
@@ -746,7 +799,15 @@ final class GameScene {
                     b.sprite("fx_shadow", x: p.x, y: p.y, w: 64, h: 28, color: color(0, 0, 0, 0.75))
                 } else {
                     b.sprite("hires_silo", x: p.x, y: p.y + 12, w: 82, h: 60)
-                    add.sprite("fx_glow", x: p.x, y: p.y + 12, w: 36, h: 22, color: RGBA(1.7, 0.45, 0.08, 0))
+                    if obj.hasLaunchedRocket {
+                        // Empty, scorched shaft
+                        b.sprite("fx_shadow", x: p.x, y: p.y + RocketPose.mouthY, w: 42, h: 26, color: color(0.02, 0.01, 0.01, 0.8))
+                        add.sprite("fx_glow", x: p.x, y: p.y + 14, w: 30, h: 16, color: RGBA(0.5, 0.12, 0.02, 0))
+                    } else {
+                        // Loaded: the rocket's nose waits in the shaft
+                        add.sprite("fx_glow", x: p.x, y: p.y + 14, w: 44, h: 26, color: RGBA(0.45, 0.12, 0.02, 0))
+                        drawHiResRocket(RocketPose(deck: p, age: 0), into: &b)
+                    }
                 }
             case .boss:
                 if obj.isMechBoss {
@@ -792,9 +853,14 @@ final class GameScene {
 
         // 3. Rockets
         for r in game.rockets where !r.exploding {
-            let p = Self.project(x: Float(r.x), alt: Float(r.alt), z: Float(r.z) - dz)
-            b.sprite("hires_rocket", x: p.x, y: p.y + 24, w: 28, h: 92)
-            add.sprite("fx_glow", x: p.x, y: p.y - 20, w: 42, h: 52, color: RGBA(2.8, 1.3, 0.25, 0))
+            let pose = RocketPose(r, tickFraction: dz)
+            if pose.isInSilo {
+                // Exhaust lighting up the shaft behind the climbing rocket
+                add.sprite("fx_glow", x: pose.mouth.x, y: pose.mouth.y, w: 64, h: 40, color: RGBA(1.0, 0.42, 0.07, 0))
+            } else {
+                add.sprite("fx_glow", x: pose.center.x, y: pose.center.y - 44, w: 42, h: 52, color: RGBA(2.8, 1.3, 0.25, 0))
+            }
+            drawHiResRocket(pose, into: &b)
         }
 
         // 4. Enemy interceptors
@@ -1103,7 +1169,7 @@ final class GameScene {
                 b.sprite(obj.destroyed ? (obj.explosionTimer > 0 ? "sprite_explosion_small" : "sprite_destroyed_small") : "sprite_turret", x: p.x, y: p.y + 26, w: 52, h: 68)
             case .silo:
                 let p = Self.project(x: Float(obj.centerX), alt: 0, z: z)
-                b.sprite(obj.destroyed ? "sprite_destroyed_small" : "sprite_silo", x: p.x, y: p.y + 14, w: 50, h: 48)
+                b.sprite(obj.destroyed ? "sprite_destroyed_small" : (obj.hasLaunchedRocket ? "sprite_silo_launched" : "sprite_silo"), x: p.x, y: p.y + 14, w: 50, h: 48)
             case .boss:
                 let p = Self.project(x: Float(obj.centerX), alt: 4, z: z)
                 b.sprite(obj.destroyed ? "sprite_explosion_large" : "sprite_boss", x: p.x, y: p.y + 34, w: obj.isMechBoss ? 110 : 68, h: obj.isMechBoss ? 136 : 88)
@@ -1138,7 +1204,8 @@ final class GameScene {
             }
         }
         for r in game.rockets {
-            let p = Self.project(x: Float(r.x), alt: Float(r.alt), z: Float(r.z))
+            // One row back, level with its silo: the simulation moves a rocket once on the tick that launches it
+            let p = Self.project(x: Float(r.x), alt: Float(r.alt), z: Float(r.z + 1))
             b.sprite(r.exploding ? "sprite_rocket_explosion" : ((game.tickCount % 2 == 0) ? "sprite_rocket_one" : "sprite_rocket_two"), x: p.x, y: p.y + 24, w: 34, h: 78)
         }
         for f in game.fighters {

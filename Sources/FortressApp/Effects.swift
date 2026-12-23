@@ -14,6 +14,7 @@ struct Particle {
     var additive: Bool
     var rotation: Float
     var spin: Float
+    var drift = SIMD2<Float>.zero   // Steady movement on top of `vel`, such as the deck scrolling past
 }
 
 struct DeckCrater {
@@ -31,6 +32,8 @@ final class EffectsManager {
     private(set) var flashIntensity: Float = 0
     private(set) var flashColor = SIMD3<Float>(1, 0.85, 0.6)
     private var rng: UInt32 = 0x2027_BEEB
+    /// How fast the deck moves across the picture: 25 rows a second
+    private static let deckDrift = SIMD2<Float>(-GameScene.isoZtoSX, -GameScene.isoZtoSY) * 25
 
     func clear() {
         particles.removeAll(keepingCapacity: true)
@@ -48,7 +51,7 @@ final class EffectsManager {
         for var p in particles {
             p.age += dt
             if p.age >= p.life { continue }
-            p.pos += p.vel * dt
+            p.pos += (p.vel + p.drift) * dt
             p.vel *= max(0, 1.0 - dt * 1.4)
             p.rotation += p.spin * dt
             alive.append(p)
@@ -129,7 +132,8 @@ final class EffectsManager {
             sprite: "fx_smoke",
             additive: false,
             rotation: rf(0, 6.28),
-            spin: rf(-2, 2)
+            spin: rf(-2, 2),
+            drift: Self.deckDrift
         ))
         particles.append(Particle(
             pos: pos + SIMD2(rf(-2, 2), -20),
@@ -143,7 +147,29 @@ final class EffectsManager {
             sprite: "fx_glow",
             additive: true,
             rotation: 0,
-            spin: 0
+            spin: 0,
+            drift: Self.deckDrift
+        ))
+    }
+
+    /// Smoke rolling out over the rim while a rocket climbs out of its silo.
+    func spawnSiloSmoke(mouth: SIMD2<Float>) {
+        guard particles.count < 900 else { return }
+        let side: Float = rf(-1, 1)
+        particles.append(Particle(
+            pos: mouth + SIMD2(side * 19, rf(-9, 1)),
+            vel: SIMD2(side * 75, rf(4, 30)),
+            sizeStart: 22,
+            sizeEnd: 52,
+            age: 0,
+            life: rf(0.45, 0.8),
+            colorStart: RGBA(0.42, 0.40, 0.38, 0.45),
+            colorEnd: RGBA(0.0, 0.0, 0.0, 0.0),
+            sprite: "fx_smoke",
+            additive: false,
+            rotation: rf(0, 6.28),
+            spin: rf(-1.5, 1.5),
+            drift: Self.deckDrift
         ))
     }
 
