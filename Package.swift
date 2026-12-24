@@ -11,7 +11,7 @@ let package = Package(
         .executable(name: "FortressApp", targets: ["FortressApp"])
     ],
     dependencies: [
-        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.1.1")
+        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.3.0")
     ],
     targets: [
         .target(

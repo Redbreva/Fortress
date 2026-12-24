@@ -1080,21 +1080,20 @@ final class GameScene {
 
     private func drawHiResTitleOverlay(into b: inout SpriteBatch) {
         // Sleek top title banner — leaves the entire hero fortress & starfighter completely unobstructed!
-        b.rect(x: 182, y: 582, w: 660, h: 118, color: color(0.01, 0.02, 0.06, 0.94))
-        b.rect(x: 182, y: 696, w: 660, h: 4, color: Self.bbcCyan)
-        b.rect(x: 182, y: 582, w: 660, h: 4, color: color(0.95, 0.25, 0.22, 1))
+        let navy = color(0.01, 0.02, 0.06, 0.94)
+        TitlePanel.box(into: &b, x: 182, y: 582, w: 660, h: 118,
+                       style: .ruled(top: Self.bbcCyan, bottom: color(0.95, 0.25, 0.22, 1), fill: navy, lineWidth: 4))
         b.text("FORTRESS", x: Self.picW * 0.5, y: 618, size: 70, style: .display, align: .center, color: Self.bbcWhite, tracking: 8)
         b.text("ZAXXON 2027 HI-RES EDITION · v1.3", x: Self.picW * 0.5, y: 593, size: 14, style: .mono, align: .center, color: Self.bbcCyan, tracking: 2)
 
         if Int(animTime * 2.2) % 2 == 0 {
             let prompt = (controlMode == .joystick) ? "PRESS SPACE, F1 OR ✕ / A TO PLAY" : "PRESS SPACE OR F1 TO PLAY"
-            b.rect(x: 242, y: 526, w: 540, h: 40, color: color(0.01, 0.02, 0.06, 0.92))
+            TitlePanel.box(into: &b, x: 242, y: 526, w: 540, h: 40, style: .init(fill: navy))
             b.text(prompt, x: Self.picW * 0.5, y: 539, size: 18, style: .micro, align: .center, color: Self.bbcYellow)
         }
 
         // Compact horizontal Top-3 High Score strip anchored neatly below the action
-        b.rect(x: 78, y: 82, w: 868, h: 52, color: color(0.01, 0.02, 0.06, 0.93))
-        b.rect(x: 78, y: 132, w: 868, h: 2, color: color(0.95, 0.28, 0.22, 0.9))
+        TitlePanel.box(into: &b, x: 78, y: 82, w: 868, h: 52, style: .init(fill: navy, top: color(0.95, 0.28, 0.22, 0.9)))
         b.text("TOP 3", x: 102, y: 101, size: 13, style: .mono, align: .left, color: color(1.0, 0.35, 0.28, 1))
         for i in 0..<min(3, game.highScores.entries.count) {
             let e = game.highScores.entries[i]
@@ -1102,7 +1101,7 @@ final class GameScene {
             b.text(String(format: "%d. %06d %@", i + 1, e.score, e.name), x: colX, y: 100, size: 14, style: .micro, align: .left, color: i == 0 ? Self.bbcYellow : Self.bbcWhite)
         }
 
-        b.rect(x: 78, y: 38, w: 868, h: 34, color: color(0.01, 0.02, 0.06, 0.93))
+        TitlePanel.box(into: &b, x: 78, y: 38, w: 868, h: 34, style: .init(fill: navy))
         b.text("F4 MUSIC · F5 SCORES · F6 CONTROLS · F7 BRIEFING · F9 \(rulesMode.title) · F12 \(displayMode.title)", x: Self.picW * 0.5, y: 50, size: 13, style: .mono, align: .center, color: Self.bbcWhite)
     }
 
@@ -1291,21 +1290,21 @@ final class GameScene {
             BBCTitle.white, BBCTitle.white, BBCTitle.cyan, BBCTitle.cyan,
         ]
         BBCTitle.draw("FORTRESS", into: &b, cx: Self.picW * 0.5, cy: 560, width: 760, maxPixel: 14, rows: rows)
-        b.rect(x: 180, y: 468, w: 664, h: 36, color: Self.bbcBlack)
+        TitlePanel.box(into: &b, x: 180, y: 468, w: 664, h: 36, style: .solid)
         b.text("BBC MICRO (PACE SOFTWARE, 1983) · v1.3", x: Self.picW * 0.5, y: 480, size: 18, style: .micro, align: .center, color: Self.bbcCyan)
         if Int(animTime * 2.2) % 2 == 0 {
             let prompt = (controlMode == .joystick) ? "PRESS SPACE, F1 OR ✕ / A TO PLAY" : "PRESS SPACE OR F1 TO PLAY"
-            b.rect(x: 200, y: 392, w: 624, h: 46, color: Self.bbcBlack)
+            TitlePanel.box(into: &b, x: 200, y: 392, w: 624, h: 46, style: .solid)
             b.text(prompt, x: Self.picW * 0.5, y: 407, size: 21, style: .micro, align: .center, color: Self.bbcYellow)
         }
-        b.rect(x: 252, y: 170, w: 520, h: 190, color: Self.bbcBlack)
+        TitlePanel.box(into: &b, x: 252, y: 170, w: 520, h: 190, style: .solid)
         b.text("THE TERRIFIC TEN — TOP 3", x: Self.picW * 0.5, y: 326, size: 18, style: .micro, align: .center, color: Self.bbcRed)
         for i in 0..<min(3, game.highScores.entries.count) {
             let e = game.highScores.entries[i]
             let rowY = Float(286 - i * 38)
             b.text(String(format: "%d.  %06d  %@", i + 1, e.score, e.name), x: 300, y: rowY, size: 20, style: .micro, align: .left, color: i == 0 ? Self.bbcYellow : Self.bbcWhite)
         }
-        b.rect(x: 120, y: 90, w: 784, h: 40, color: Self.bbcBlack)
+        TitlePanel.box(into: &b, x: 120, y: 90, w: 784, h: 40, style: .solid)
         b.text("F5 HI-SCORES · F6 CONTROLS · F7 BRIEFING · F9 \(rulesMode.title) · F12 BBC", x: Self.picW * 0.5, y: 104, size: 14, style: .micro, align: .center, color: Self.bbcWhite)
     }
 
