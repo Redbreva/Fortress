@@ -31,7 +31,8 @@ final class GameView: MTKView {
 
     override func keyDown(with event: NSEvent) {
         if event.modifierFlags.contains(.command) { super.keyDown(with: event); return }
-        inputManager?.keyDown(event.keyCode, characters: event.isARepeat ? nil : event.charactersIgnoringModifiers)
+        if event.isARepeat { return }   // a key still held is not a new press
+        inputManager?.keyDown(event.keyCode, characters: event.charactersIgnoringModifiers)
     }
 
     override func keyUp(with event: NSEvent) { inputManager?.keyUp(event.keyCode) }

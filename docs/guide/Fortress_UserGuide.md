@@ -1,6 +1,6 @@
 ---
 title: Fortress
-subtitle: macOS Native Edition — Version 1.3
+subtitle: macOS Native Edition — Version 1.4
 cover: ../00_title.png
 cover_alt: Fortress 2027 Hi-Res Edition title screen
 palette: 0A1432 00A8E8 E8F4FF
