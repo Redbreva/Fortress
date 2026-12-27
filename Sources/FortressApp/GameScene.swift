@@ -255,11 +255,12 @@ final class GameScene {
         switch game.phase {
         case .title:
             scrollAccum += Float(dt) * 14.0
+            let clicked = input.consumeClick()   // counts only with MOUSE chosen on F8
             if activePage != nil {
-                if input.consumeBack() { activePage = nil }
+                if input.consumeBack() || clicked { activePage = nil }
                 _ = input.consumeTyped()
                 _ = input.pollGameInput(pictureSize: pictureSize, mouseTargetMapper: nil)
-            } else if input.consumeStart() {
+            } else if input.consumeStart() || clicked {
                 activePage = nil
                 controllerSession.clearPauseBanner()
                 fx.clear()
@@ -281,7 +282,9 @@ final class GameScene {
             _ = input.pollGameInput(pictureSize: pictureSize, mouseTargetMapper: nil)
         case .highScoreEntry:
             handleHighScoreTyping()
+            _ = input.consumeClick()   // so that none is left over to start a game from the title page
         case .gameOver:
+            _ = input.consumeClick()
             if input.consumeStart() { game.returnToTitle() }
             _ = input.consumeTyped()
         default:
@@ -1078,6 +1081,15 @@ final class GameScene {
         b.rect(x: ax, y: my - 1.5, w: aw + 6, h: 3, color: Self.bbcWhite)
     }
 
+    /// What starts a game with the control chosen on F8.
+    private var startPrompt: String {
+        switch controlMode {
+        case .joystick: return "PRESS SPACE, F1 OR ✕ / A TO PLAY"
+        case .mouse: return "PRESS SPACE, F1 OR CLICK TO PLAY"
+        default: return "PRESS SPACE OR F1 TO PLAY"
+        }
+    }
+
     // MARK: Hi-Res Title Screen
 
     private func drawHiResTitleOverlay(into b: inout SpriteBatch) {
@@ -1089,7 +1101,7 @@ final class GameScene {
         b.text("ZAXXON 2027 HI-RES EDITION", x: Self.picW * 0.5, y: 593, size: 14, style: .mono, align: .center, color: Self.bbcCyan, tracking: 2)
 
         if Int(animTime * 2.2) % 2 == 0 {
-            let prompt = (controlMode == .joystick) ? "PRESS SPACE, F1 OR ✕ / A TO PLAY" : "PRESS SPACE OR F1 TO PLAY"
+            let prompt = startPrompt
             TitlePanel.box(into: &b, x: 242, y: 526, w: 540, h: 40, style: .init(fill: navy))
             b.text(prompt, x: Self.picW * 0.5, y: 539, size: 18, style: .micro, align: .center, color: Self.bbcYellow)
         }
@@ -1295,7 +1307,7 @@ final class GameScene {
         TitlePanel.box(into: &b, x: 180, y: 468, w: 664, h: 36, style: .solid)
         b.text("BBC MICRO (PACE SOFTWARE, 1983)", x: Self.picW * 0.5, y: 480, size: 18, style: .micro, align: .center, color: Self.bbcCyan)
         if Int(animTime * 2.2) % 2 == 0 {
-            let prompt = (controlMode == .joystick) ? "PRESS SPACE, F1 OR ✕ / A TO PLAY" : "PRESS SPACE OR F1 TO PLAY"
+            let prompt = startPrompt
             TitlePanel.box(into: &b, x: 200, y: 392, w: 624, h: 46, style: .solid)
             b.text(prompt, x: Self.picW * 0.5, y: 407, size: 21, style: .micro, align: .center, color: Self.bbcYellow)
         }

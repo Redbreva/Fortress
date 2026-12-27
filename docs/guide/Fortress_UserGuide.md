@@ -1,6 +1,6 @@
 ---
 title: Fortress
-subtitle: macOS Native Edition — Version 1.4
+subtitle: macOS Native Edition — Version 1.5
 cover: ../00_title.png
 cover_alt: Fortress 2027 Hi-Res Edition title screen
 palette: 0A1432 00A8E8 E8F4FF
@@ -81,7 +81,7 @@ If a controller disconnects or runs flat mid-game, **Fortress pauses automatical
 
 | Action | Keyboard | Mouse / Trackpad (F8 MOUSE) | DualSense / Xbox (F8 JOYSTICK) |
 |---|---|---|---|
-| Start | Space, Return, or F1 | — | ✕ / A |
+| Start | Space, Return, or F1 | Click the picture | ✕ / A |
 | Fly | ← → ↑ ↓ or W A S D | Ship follows the pointer | Left stick or D-pad |
 | Fire | Space, Return, Z, J, or Ctrl | Left click and hold | ✕ / A, R2 / RT, or R1 / RB |
 | Pause / Resume | F2, Esc, or P (F1 / Space resumes) | — | Options, Share, ✕ / A, or ○ / B |
@@ -90,7 +90,7 @@ If a controller disconnects or runs flat mid-game, **Fortress pauses automatical
 | Rules / Display | F9 · F12 or G | — | — |
 | Full Screen / Title | F10 or ⌃⌘F · F11 | — | — |
 
-The pointer stays a standard arrow and is always visible; clicking never starts a game.
+The pointer stays a standard arrow and is always visible. Clicking the picture starts a game only when **MOUSE** is chosen with F8.
 
 # Display, Audio & Saves
 

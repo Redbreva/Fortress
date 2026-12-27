@@ -130,12 +130,14 @@ final class InputManager {
         }
     }
 
-    /// Space, Return or A has just started the game, and must be let go before it does anything in it.
+    /// Space, Return, A or a click has just started the game, and must be let go before it does anything in it.
     func dropStartKeys() {
         for k in [K.space, K.ret] {
             keys.remove(k)
             pressedThisFrame.remove(k)
         }
+        mouseLeft = false
+        mouseLeftJustPressed = false
         startHeld = true
     }
 
@@ -197,6 +199,12 @@ final class InputManager {
             go = true
         }
         return go
+    }
+
+    /// A click on the picture since the last frame; only ever true with MOUSE chosen on F8. It starts a game.
+    func consumeClick() -> Bool {
+        defer { mouseLeftJustPressed = false }
+        return mouseLeftJustPressed
     }
 
     func pollGameInput(pictureSize: CGSize, mouseTargetMapper: ((CGPoint, CGSize) -> (Int, Int)?)?) -> InputState {
