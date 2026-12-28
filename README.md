@@ -82,6 +82,11 @@ python3 tools/import_disassembly_data.py
 python3 docs/guide/build_guide.py
 ```
 
+### In a browser
+
+`Web` builds the same game for a web browser, from the same source: see [Web/README.md](Web/README.md). It is not part of the
+Mac download, and the Mac app doesn't need it.
+
 ## User Guide
 
 `Fortress_UserGuide.pdf` is built from [docs/guide/Fortress_UserGuide.md](docs/guide/Fortress_UserGuide.md) using `docs/guide/build_guide.py` (needs `wordcraft-cli`). The playable release bundle and PDF are surfaced in `~/Documents/Programming Projects/Games/Fortress/`.
